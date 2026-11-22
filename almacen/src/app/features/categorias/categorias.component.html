@@ -1,0 +1,111 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Categorías</h1>
+      <p>Administra las categorías de los productos.</p>
+    </div>
+    @if (puedeEditar()) {
+      <button type="button" class="primary" (click)="abrirNuevo()">Nueva categoría</button>
+    }
+  </header>
+
+  @if (error()) {
+    <div class="alert" role="alert">
+      <strong>{{ error() }}</strong>
+      @if (fieldErrorList.length) {
+        <ul>
+          @for (item of fieldErrorList; track item.campo) {
+            <li><b>{{ item.campo }}</b>: {{ item.mensaje }}</li>
+          }
+        </ul>
+      }
+    </div>
+  }
+
+  @if (puedeEditar() && mostrarFormulario()) {
+    <form class="form-card" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+      <h2>{{ editandoId() === null ? 'Nueva categoría' : 'Editar categoría' }}</h2>
+      <div class="grid">
+        <div class="field">
+          <label for="cat-nombre">Nombre</label>
+          <input id="cat-nombre" type="text" formControlName="nombre" />
+          @if (form.controls.nombre.invalid && form.controls.nombre.touched) {
+            <small>El nombre es obligatorio y no puede superar 100 caracteres.</small>
+          }
+        </div>
+        <div class="field">
+          <label for="cat-descripcion">Descripción</label>
+          <input id="cat-descripcion" type="text" formControlName="descripcion" />
+        </div>
+      </div>
+      <div class="actions">
+        <button type="submit" class="primary" [disabled]="guardando()">
+          {{ guardando() ? 'Guardando…' : 'Guardar' }}
+        </button>
+        <button type="button" class="secondary" (click)="cancelar()">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  <div class="table-card">
+    @if (cargando()) {
+      <p class="empty">Cargando categorías…</p>
+    } @else {
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Nombre</th>
+            <th>Descripción</th>
+            <th>Estado</th>
+            @if (puedeEditar()) {
+              <th>Acciones</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (categoria of categorias(); track categoria.id) {
+            <tr>
+              <td>{{ categoria.id }}</td>
+              <td>{{ categoria.nombre }}</td>
+              <td class="desc">{{ categoria.descripcion || '—' }}</td>
+              <td>
+                <span class="estado" [class.inactivo]="!categoria.activo">
+                  {{ categoria.activo ? 'Activo' : 'Inactivo' }}
+                </span>
+              </td>
+              @if (puedeEditar()) {
+                <td class="row-actions">
+                  <button type="button" (click)="editar(categoria)">Editar</button>
+                  <button
+                    type="button"
+                    class="danger"
+                    [disabled]="!categoria.activo"
+                    (click)="desactivar(categoria)"
+                  >
+                    Desactivar
+                  </button>
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td [attr.colspan]="puedeEditar() ? 5 : 4" class="empty">
+                No hay categorías registradas.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <app-paginador
+        [page]="page()"
+        [size]="size()"
+        [totalElements]="totalElements()"
+        [totalPages]="totalPages()"
+        [first]="first()"
+        [last]="last()"
+        (pageChange)="irAPagina($event)"
+      />
+    }
+  </div>
+</section>

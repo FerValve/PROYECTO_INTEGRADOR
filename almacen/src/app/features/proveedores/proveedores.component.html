@@ -1,0 +1,148 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Proveedores</h1>
+      <p>Administra los proveedores de la empresa.</p>
+    </div>
+    @if (puedeEditar()) {
+      <button type="button" class="primary" (click)="abrirNuevo()">Nuevo proveedor</button>
+    }
+  </header>
+
+  @if (error()) {
+    <div class="alert" role="alert">
+      <strong>{{ error() }}</strong>
+      @if (fieldErrorList.length) {
+        <ul>
+          @for (item of fieldErrorList; track item.campo) {
+            <li><b>{{ item.campo }}</b>: {{ item.mensaje }}</li>
+          }
+        </ul>
+      }
+    </div>
+  }
+
+  @if (puedeEditar() && mostrarFormulario()) {
+    <form class="form-card" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+      <h2>{{ editandoId() === null ? 'Nuevo proveedor' : 'Editar proveedor' }}</h2>
+      <div class="grid">
+        <div class="field">
+          <label for="prov-ruc">RUC</label>
+          <input id="prov-ruc" type="text" inputmode="numeric" maxlength="11" formControlName="ruc" />
+          @if (form.controls.ruc.invalid && form.controls.ruc.touched) {
+            <small>El RUC es obligatorio y debe tener 11 dígitos.</small>
+          }
+        </div>
+        <div class="field">
+          <label for="prov-razon">Razón social</label>
+          <input id="prov-razon" type="text" formControlName="razonSocial" />
+          @if (form.controls.razonSocial.invalid && form.controls.razonSocial.touched) {
+            <small>La razón social es obligatoria.</small>
+          }
+        </div>
+        <div class="field">
+          <label for="prov-direccion">Dirección</label>
+          <input id="prov-direccion" type="text" formControlName="direccion" />
+        </div>
+        <div class="field">
+          <label for="prov-telefono">Teléfono</label>
+          <input id="prov-telefono" type="text" formControlName="telefono" />
+        </div>
+        <div class="field">
+          <label for="prov-email">Email</label>
+          <input id="prov-email" type="email" formControlName="email" />
+          @if (form.controls.email.invalid && form.controls.email.touched) {
+            <small>El email no es válido.</small>
+          }
+        </div>
+        <div class="field">
+          <label for="prov-contacto">Contacto</label>
+          <input id="prov-contacto" type="text" formControlName="contacto" />
+        </div>
+      </div>
+      <div class="actions">
+        <button type="submit" class="primary" [disabled]="guardando()">
+          {{ guardando() ? 'Guardando…' : 'Guardar' }}
+        </button>
+        <button type="button" class="secondary" (click)="cancelar()">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  <div class="filtros">
+    <label class="check">
+      <input type="checkbox" [checked]="soloActivos()" (change)="alternarSoloActivos()" />
+      Solo activos
+    </label>
+  </div>
+
+  <div class="table-card">
+    @if (cargando()) {
+      <p class="empty">Cargando proveedores…</p>
+    } @else {
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>RUC</th>
+            <th>Razón social</th>
+            <th>Dirección</th>
+            <th>Teléfono</th>
+            <th>Email</th>
+            <th>Contacto</th>
+            <th>Estado</th>
+            @if (puedeEditar()) {
+              <th>Acciones</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (proveedor of proveedores(); track proveedor.id) {
+            <tr>
+              <td>{{ proveedor.id }}</td>
+              <td>{{ proveedor.ruc }}</td>
+              <td>{{ proveedor.razonSocial }}</td>
+              <td class="desc">{{ proveedor.direccion || '—' }}</td>
+              <td>{{ proveedor.telefono || '—' }}</td>
+              <td>{{ proveedor.email || '—' }}</td>
+              <td>{{ proveedor.contacto || '—' }}</td>
+              <td>
+                <span class="estado" [class.inactivo]="!proveedor.activo">
+                  {{ proveedor.activo ? 'Activo' : 'Inactivo' }}
+                </span>
+              </td>
+              @if (puedeEditar()) {
+                <td class="row-actions">
+                  <button type="button" (click)="editar(proveedor)">Editar</button>
+                  <button
+                    type="button"
+                    class="danger"
+                    [disabled]="!proveedor.activo"
+                    (click)="desactivar(proveedor)"
+                  >
+                    Desactivar
+                  </button>
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td [attr.colspan]="puedeEditar() ? 9 : 8" class="empty">
+                No hay proveedores registrados.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <app-paginador
+        [page]="page()"
+        [size]="size()"
+        [totalElements]="totalElements()"
+        [totalPages]="totalPages()"
+        [first]="first()"
+        [last]="last()"
+        (pageChange)="irAPagina($event)"
+      />
+    }
+  </div>
+</section>

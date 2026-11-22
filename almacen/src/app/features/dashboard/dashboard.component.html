@@ -1,0 +1,23 @@
+<section class="welcome">
+  <span class="eyebrow">Panel principal</span>
+  <h1>Bienvenido, {{ user()?.nombre }}</h1>
+  <p>
+    Has iniciado sesión con el rol <strong>{{ user()?.rol }}</strong>.
+    Utiliza el menú lateral para navegar por los módulos del almacén.
+  </p>
+</section>
+
+<div class="cards">
+  <article class="card">
+    <h2>Productos</h2>
+    <p>Catálogo y control de inventario.</p>
+  </article>
+  <article class="card">
+    <h2>Movimientos</h2>
+    <p>Ingresos, salidas y kardex.</p>
+  </article>
+  <article class="card">
+    <h2>Seguridad</h2>
+    <p>Usuarios y roles del sistema.</p>
+  </article>
+</div>

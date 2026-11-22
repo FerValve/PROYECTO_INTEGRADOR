@@ -1,0 +1,176 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Productos</h1>
+      <p>Administra el catálogo de productos.</p>
+    </div>
+    @if (puedeEditar()) {
+      <button type="button" class="primary" (click)="abrirNuevo()">Nuevo producto</button>
+    }
+  </header>
+
+  @if (error()) {
+    <div class="alert" role="alert">
+      <strong>{{ error() }}</strong>
+      @if (fieldErrorList.length) {
+        <ul>
+          @for (item of fieldErrorList; track item.campo) {
+            <li><b>{{ item.campo }}</b>: {{ item.mensaje }}</li>
+          }
+        </ul>
+      }
+    </div>
+  }
+
+  @if (puedeEditar() && mostrarFormulario()) {
+    <form class="form-card" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+      <h2>{{ editandoId() === null ? 'Nuevo producto' : 'Editar producto' }}</h2>
+      <div class="grid">
+        <div class="field">
+          <label for="prod-codigo">Código</label>
+          <input id="prod-codigo" type="text" formControlName="codigo" />
+          @if (form.controls.codigo.invalid && form.controls.codigo.touched) {
+            <small>El código es obligatorio (máx. 50 caracteres).</small>
+          }
+        </div>
+        <div class="field">
+          <label for="prod-descripcion">Descripción</label>
+          <input id="prod-descripcion" type="text" formControlName="descripcion" />
+          @if (form.controls.descripcion.invalid && form.controls.descripcion.touched) {
+            <small>La descripción es obligatoria.</small>
+          }
+        </div>
+        <div class="field">
+          <label for="prod-categoria">Categoría</label>
+          <select id="prod-categoria" formControlName="categoriaId">
+            <option [ngValue]="null">Seleccione una categoría</option>
+            @for (categoria of categorias(); track categoria.id) {
+              <option [ngValue]="categoria.id">{{ categoria.nombre }}</option>
+            }
+          </select>
+          @if (form.controls.categoriaId.invalid && form.controls.categoriaId.touched) {
+            <small>Seleccione una categoría activa.</small>
+          }
+        </div>
+        <div class="field">
+          <label for="prod-unidad">Unidad de medida</label>
+          <select id="prod-unidad" formControlName="unidadMedidaId">
+            <option [ngValue]="null">Seleccione una unidad</option>
+            @for (unidad of unidades(); track unidad.id) {
+              <option [ngValue]="unidad.id">
+                {{ unidad.nombre }} ({{ unidad.abreviatura }})
+              </option>
+            }
+          </select>
+          @if (form.controls.unidadMedidaId.invalid && form.controls.unidadMedidaId.touched) {
+            <small>Seleccione una unidad activa.</small>
+          }
+        </div>
+        <div class="field">
+          <label for="prod-stock-min">Stock mínimo</label>
+          <input id="prod-stock-min" type="number" min="0" formControlName="stockMinimo" />
+          @if (form.controls.stockMinimo.invalid && form.controls.stockMinimo.touched) {
+            <small>El stock mínimo es obligatorio y no puede ser negativo.</small>
+          }
+        </div>
+        <div class="field">
+          <label for="prod-stock-actual">Stock actual (solo lectura)</label>
+          <input id="prod-stock-actual" type="number" [value]="stockActual()" readonly />
+        </div>
+      </div>
+      <div class="actions">
+        <button type="submit" class="primary" [disabled]="guardando()">
+          {{ guardando() ? 'Guardando…' : 'Guardar' }}
+        </button>
+        <button type="button" class="secondary" (click)="cancelar()">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  <div class="filtros">
+    <input
+      type="search"
+      placeholder="Buscar por código o descripción…"
+      aria-label="Buscar productos"
+      [value]="busqueda()"
+      (input)="busqueda.set($any($event.target).value)"
+      (keyup.enter)="buscar()"
+    />
+    <button type="button" class="primary" (click)="buscar()">Buscar</button>
+    <button type="button" (click)="busqueda.set(''); buscar()">Limpiar</button>
+    <label class="check">
+      <input type="checkbox" [checked]="soloActivos()" (change)="alternarSoloActivos()" />
+      Solo activos
+    </label>
+  </div>
+
+  <div class="table-card">
+    @if (cargando()) {
+      <p class="empty">Cargando productos…</p>
+    } @else {
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Código</th>
+            <th>Descripción</th>
+            <th>Categoría</th>
+            <th>Unidad</th>
+            <th>Stock mín.</th>
+            <th>Stock actual</th>
+            <th>Estado</th>
+            @if (puedeEditar()) {
+              <th>Acciones</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (producto of productos(); track producto.id) {
+            <tr>
+              <td>{{ producto.id }}</td>
+              <td>{{ producto.codigo }}</td>
+              <td class="desc">{{ producto.descripcion }}</td>
+              <td>{{ producto.categoriaNombre }}</td>
+              <td>{{ producto.unidadMedidaAbreviatura || producto.unidadMedidaNombre }}</td>
+              <td>{{ producto.stockMinimo }}</td>
+              <td>{{ producto.stockActual }}</td>
+              <td>
+                <span class="estado" [class.inactivo]="!producto.activo">
+                  {{ producto.activo ? 'Activo' : 'Inactivo' }}
+                </span>
+              </td>
+              @if (puedeEditar()) {
+                <td class="row-actions">
+                  <button type="button" (click)="editar(producto)">Editar</button>
+                  <button
+                    type="button"
+                    class="danger"
+                    [disabled]="!producto.activo"
+                    (click)="desactivar(producto)"
+                  >
+                    Desactivar
+                  </button>
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td [attr.colspan]="puedeEditar() ? 9 : 8" class="empty">
+                No hay productos registrados.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <app-paginador
+        [page]="page()"
+        [size]="size()"
+        [totalElements]="totalElements()"
+        [totalPages]="totalPages()"
+        [first]="first()"
+        [last]="last()"
+        (pageChange)="irAPagina($event)"
+      />
+    }
+  </div>
+</section>

@@ -1,0 +1,120 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Usuarios</h1>
+      <p>Administra los usuarios y los roles asignados.</p>
+    </div>
+    <button type="button" class="primary" (click)="abrirNuevo()">Nuevo usuario</button>
+  </header>
+
+  @if (error()) {
+    <div class="alert" role="alert">
+      <strong>{{ error() }}</strong>
+      @if (fieldErrorList.length) {
+        <ul>
+          @for (item of fieldErrorList; track item.campo) {
+            <li><b>{{ item.campo }}</b>: {{ item.mensaje }}</li>
+          }
+        </ul>
+      }
+    </div>
+  }
+
+  @if (mostrarFormulario()) {
+    <form class="form-card" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+      <h2>{{ editandoId() === null ? 'Nuevo usuario' : 'Editar usuario' }}</h2>
+      <div class="grid">
+        <div class="field">
+          <label for="nombreCompleto">Nombre completo</label>
+          <input id="nombreCompleto" type="text" formControlName="nombreCompleto" />
+          @if (form.controls.nombreCompleto.invalid && form.controls.nombreCompleto.touched) {
+            <small>El nombre completo es obligatorio.</small>
+          }
+        </div>
+        <div class="field">
+          <label for="username">Usuario</label>
+          <input id="username" type="text" formControlName="username" />
+          @if (form.controls.username.invalid && form.controls.username.touched) {
+            <small>El usuario es obligatorio.</small>
+          }
+        </div>
+        <div class="field">
+          <label for="password">
+            {{ editandoId() === null ? 'Contraseña' : 'Contraseña (dejar vacía para conservar)' }}
+          </label>
+          <input id="password" type="password" formControlName="password" />
+          @if (form.controls.password.invalid && form.controls.password.touched) {
+            <small>Debe tener entre 6 y 100 caracteres.</small>
+          }
+        </div>
+        <div class="field">
+          <label for="rolId">Rol</label>
+          <select id="rolId" formControlName="rolId">
+            <option [ngValue]="null">Seleccione un rol</option>
+            @for (rol of roles(); track rol.id) {
+              <option [ngValue]="rol.id">{{ rol.nombre }}</option>
+            }
+          </select>
+          @if (form.controls.rolId.invalid && form.controls.rolId.touched) {
+            <small>Seleccione un rol.</small>
+          }
+        </div>
+      </div>
+      <div class="actions">
+        <button type="submit" class="primary" [disabled]="guardando()">
+          {{ guardando() ? 'Guardando…' : 'Guardar' }}
+        </button>
+        <button type="button" class="secondary" (click)="cancelar()">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  <div class="table-card">
+    @if (cargando()) {
+      <p class="empty">Cargando usuarios…</p>
+    } @else {
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Nombre completo</th>
+            <th>Usuario</th>
+            <th>Rol</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (usuario of usuarios(); track usuario.id) {
+            <tr>
+              <td>{{ usuario.id }}</td>
+              <td>{{ usuario.nombreCompleto }}</td>
+              <td>{{ usuario.username }}</td>
+              <td>{{ usuario.rol }}</td>
+              <td>
+                <span class="estado" [class.inactivo]="!usuario.activo">
+                  {{ usuario.activo ? 'Activo' : 'Inactivo' }}
+                </span>
+              </td>
+              <td class="row-actions">
+                <button type="button" (click)="editar(usuario)">Editar</button>
+                <button
+                  type="button"
+                  class="danger"
+                  [disabled]="!usuario.activo"
+                  (click)="desactivar(usuario)"
+                >
+                  Desactivar
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="empty">No hay usuarios registrados.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </div>
+</section>
