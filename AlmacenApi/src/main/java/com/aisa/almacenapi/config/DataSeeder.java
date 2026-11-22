@@ -7,6 +7,7 @@ import com.aisa.almacenapi.repository.RolRepository;
 import com.aisa.almacenapi.repository.UnidadMedidaRepository;
 import com.aisa.almacenapi.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -22,6 +23,9 @@ public class DataSeeder implements ApplicationRunner {
     private final UnidadMedidaRepository unidadMedidaRepository;
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
+
+    @Value("${app.admin-password}")
+    private String adminPassword;
 
     @Override
     @Transactional
@@ -39,7 +43,7 @@ public class DataSeeder implements ApplicationRunner {
             usuarioRepository.save(Usuario.builder()
                     .nombreCompleto("Administrador")
                     .username("admin")
-                    .password(passwordEncoder.encode("admin123"))
+                    .password(passwordEncoder.encode(adminPassword))
                     .rol(administrador)
                     .activo(true)
                     .build());
