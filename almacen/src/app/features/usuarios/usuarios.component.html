@@ -1,11 +1,24 @@
 <section class="page">
-  <header class="page-header">
-    <div>
-      <h1>Usuarios</h1>
-      <p>Administra los usuarios y los roles asignados.</p>
-    </div>
-    <button type="button" class="primary" (click)="abrirNuevo()">Nuevo usuario</button>
-  </header>
+  @if (modo() === 'formulario') {
+    <header class="page-header">
+      <div>
+        <h1>{{ editandoId() === null ? 'Nuevo usuario' : 'Editar usuario' }}</h1>
+        <p>
+          {{ editandoId() === null
+            ? 'Completa los datos para registrar un nuevo usuario.'
+            : 'Actualiza los datos del usuario seleccionado.' }}
+        </p>
+      </div>
+    </header>
+  } @else {
+    <header class="page-header">
+      <div>
+        <h1>Usuarios</h1>
+        <p>Administra los usuarios y los roles asignados.</p>
+      </div>
+      <button type="button" class="primary" (click)="abrirNuevo()">Nuevo usuario</button>
+    </header>
+  }
 
   @if (error()) {
     <div class="alert" role="alert">
@@ -20,9 +33,12 @@
     </div>
   }
 
-  @if (mostrarFormulario()) {
+  @if (exito()) {
+    <div class="alert success" role="status">{{ exito() }}</div>
+  }
+
+  @if (modo() === 'formulario') {
     <form class="form-card" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
-      <h2>{{ editandoId() === null ? 'Nuevo usuario' : 'Editar usuario' }}</h2>
       <div class="grid">
         <div class="field">
           <label for="nombreCompleto">Nombre completo</label>
@@ -67,54 +83,66 @@
         <button type="button" class="secondary" (click)="cancelar()">Cancelar</button>
       </div>
     </form>
+  } @else {
+    <div class="table-card">
+      @if (cargando()) {
+        <p class="empty">Cargando usuarios…</p>
+      } @else {
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Nombre completo</th>
+              <th>Usuario</th>
+              <th>Rol</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (usuario of usuarios(); track usuario.id) {
+              <tr>
+                <td>{{ usuario.id }}</td>
+                <td>{{ usuario.nombreCompleto }}</td>
+                <td>{{ usuario.username }}</td>
+                <td>{{ usuario.rol }}</td>
+                <td>
+                  <span class="estado" [class.inactivo]="!usuario.activo">
+                    {{ usuario.activo ? 'Activo' : 'Inactivo' }}
+                  </span>
+                </td>
+                <td class="row-actions">
+                  <button type="button" (click)="editar(usuario)">Editar</button>
+                  @if (usuario.activo) {
+                    <button
+                      type="button"
+                      class="danger"
+                      [disabled]="procesandoId() === usuario.id || esUsuarioActual(usuario)"
+                      [title]="esUsuarioActual(usuario) ? 'No puedes desactivar tu propia cuenta' : 'Desactivar usuario'"
+                      (click)="desactivar(usuario)"
+                    >
+                      Desactivar
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="primary"
+                      [disabled]="procesandoId() === usuario.id"
+                      (click)="activar(usuario)"
+                    >
+                      Activar
+                    </button>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6" class="empty">No hay usuarios registrados.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
   }
-
-  <div class="table-card">
-    @if (cargando()) {
-      <p class="empty">Cargando usuarios…</p>
-    } @else {
-      <table>
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Nombre completo</th>
-            <th>Usuario</th>
-            <th>Rol</th>
-            <th>Estado</th>
-            <th>Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (usuario of usuarios(); track usuario.id) {
-            <tr>
-              <td>{{ usuario.id }}</td>
-              <td>{{ usuario.nombreCompleto }}</td>
-              <td>{{ usuario.username }}</td>
-              <td>{{ usuario.rol }}</td>
-              <td>
-                <span class="estado" [class.inactivo]="!usuario.activo">
-                  {{ usuario.activo ? 'Activo' : 'Inactivo' }}
-                </span>
-              </td>
-              <td class="row-actions">
-                <button type="button" (click)="editar(usuario)">Editar</button>
-                <button
-                  type="button"
-                  class="danger"
-                  [disabled]="!usuario.activo"
-                  (click)="desactivar(usuario)"
-                >
-                  Desactivar
-                </button>
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="6" class="empty">No hay usuarios registrados.</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    }
-  </div>
 </section>

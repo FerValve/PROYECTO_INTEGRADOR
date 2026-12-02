@@ -58,4 +58,9 @@ public class UsuarioController {
         usuarioService.desactivar(id);
         return usuarioService.obtener(id);
     }
+
+    @PatchMapping("/{id}/activar")
+    public UsuarioResponse activar(@PathVariable Long id) {
+        return usuarioService.activar(id);
+    }
 }
