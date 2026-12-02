@@ -11,7 +11,9 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -55,10 +57,17 @@ public class Producto {
     @Column(name = "stock_minimo", nullable = false)
     private int stockMinimo;
 
-    @Min(0)
-    @Column(name = "stock_actual", nullable = false, columnDefinition = "INT DEFAULT 0")
+    @DecimalMin(value = "0.000", message = "El stock actual no puede ser negativo")
+    @Column(name = "stock_actual", nullable = false, precision = 12, scale = 3,
+            columnDefinition = "DECIMAL(12,3) DEFAULT 0")
     @Builder.Default
-    private int stockActual = 0;
+    private BigDecimal stockActual = BigDecimal.ZERO;
+
+    @DecimalMin(value = "0.0000", message = "El costo promedio no puede ser negativo")
+    @Column(name = "costo_promedio", nullable = false, precision = 12, scale = 4,
+            columnDefinition = "DECIMAL(12,4) DEFAULT 0")
+    @Builder.Default
+    private BigDecimal costoPromedio = BigDecimal.ZERO;
 
     @Column(name = "activo", nullable = false)
     @Builder.Default

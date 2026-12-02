@@ -26,12 +26,20 @@ export class ProductoService {
     return this.http.get<PageResponse<ProductoResponse>>(this.baseUrl, { params });
   }
 
+  obtener(id: number): Observable<ProductoResponse> {
+    return this.http.get<ProductoResponse>(`${this.baseUrl}/${id}`);
+  }
+
   crear(request: ProductoRequest): Observable<ProductoResponse> {
     return this.http.post<ProductoResponse>(this.baseUrl, request);
   }
 
   actualizar(id: number, request: ProductoRequest): Observable<ProductoResponse> {
     return this.http.put<ProductoResponse>(`${this.baseUrl}/${id}`, request);
+  }
+
+  activar(id: number): Observable<ProductoResponse> {
+    return this.http.patch<ProductoResponse>(`${this.baseUrl}/${id}/activar`, {});
   }
 
   desactivar(id: number): Observable<void> {

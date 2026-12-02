@@ -21,7 +21,10 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 @Entity
 @EntityListeners(AuditingEntityListener.class)
-@Table(name = "categorias", uniqueConstraints = @UniqueConstraint(name = "uk_categorias_nombre", columnNames = "nombre"))
+@Table(name = "categorias", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_categorias_nombre", columnNames = "nombre"),
+        @UniqueConstraint(name = "uk_categorias_codigo", columnNames = "codigo")
+})
 @Getter
 @Setter
 @Builder
@@ -32,6 +35,9 @@ public class Categoria {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "codigo", nullable = false, unique = true, length = 50)
+    private String codigo;
 
     @Column(name = "nombre", nullable = false, unique = true, length = 100)
     private String nombre;

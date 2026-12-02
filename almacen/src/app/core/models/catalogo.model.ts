@@ -9,17 +9,23 @@ export interface PageResponse<T> {
 }
 
 export interface CategoriaRequest {
+  codigo?: string;
   nombre: string;
   descripcion?: string | null;
 }
 
 export interface CategoriaResponse {
   id: number;
+  codigo: string;
   nombre: string;
   descripcion: string | null;
   activo: boolean;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface UnidadMedidaRequest {
+  nombre: string;
 }
 
 export interface UnidadMedidaResponse {
@@ -42,12 +48,14 @@ export interface ProductoResponse {
   codigo: string;
   descripcion: string;
   categoriaId: number;
+  categoriaCodigo: string | null;
   categoriaNombre: string;
   unidadMedidaId: number;
   unidadMedidaNombre: string;
   unidadMedidaAbreviatura: string | null;
   stockMinimo: number;
   stockActual: number;
+  costoPromedio: number;
   activo: boolean;
   createdAt?: string;
   updatedAt?: string;
