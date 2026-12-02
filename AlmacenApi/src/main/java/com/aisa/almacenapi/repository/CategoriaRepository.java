@@ -12,5 +12,7 @@ public interface CategoriaRepository extends JpaRepository<Categoria, Long> {
 
     Optional<Categoria> findByNombreIgnoreCase(String nombre);
 
+    Optional<Categoria> findByCodigoIgnoreCase(String codigo);
+
     Page<Categoria> findByActivoTrue(Pageable pageable);
 }

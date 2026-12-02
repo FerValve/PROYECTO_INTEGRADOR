@@ -15,5 +15,7 @@ public interface CategoriaService {
 
     CategoriaResponse actualizar(Long id, CategoriaRequest request);
 
+    CategoriaResponse activar(Long id);
+
     void desactivar(Long id);
 }

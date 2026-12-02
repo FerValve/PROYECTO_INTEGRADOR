@@ -2,7 +2,11 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { PageResponse, UnidadMedidaResponse } from '../models/catalogo.model';
+import {
+  PageResponse,
+  UnidadMedidaRequest,
+  UnidadMedidaResponse
+} from '../models/catalogo.model';
 
 @Injectable({ providedIn: 'root' })
 export class UnidadMedidaService {
@@ -15,5 +19,13 @@ export class UnidadMedidaService {
       params = params.set('soloActivas', true);
     }
     return this.http.get<PageResponse<UnidadMedidaResponse>>(this.baseUrl, { params });
+  }
+
+  crear(request: UnidadMedidaRequest): Observable<UnidadMedidaResponse> {
+    return this.http.post<UnidadMedidaResponse>(this.baseUrl, request);
+  }
+
+  eliminar(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${id}`);
   }
 }

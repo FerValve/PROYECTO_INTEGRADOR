@@ -19,6 +19,7 @@ export class ProveedoresComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly apiError = inject(ApiErrorService);
 
+  readonly modo = signal<'lista' | 'formulario'>('lista');
   readonly proveedores = signal<ProveedorResponse[]>([]);
   readonly page = signal(0);
   readonly size = signal(10);
@@ -29,9 +30,10 @@ export class ProveedoresComponent implements OnInit {
   readonly soloActivos = signal(false);
   readonly cargando = signal(false);
   readonly guardando = signal(false);
-  readonly mostrarFormulario = signal(false);
+  readonly activandoId = signal<number | null>(null);
   readonly editandoId = signal<number | null>(null);
   readonly error = signal('');
+  readonly exito = signal('');
   readonly fieldErrors = signal<Record<string, string>>({});
 
   readonly puedeEditar = computed(() => this.auth.isAdmin());
@@ -91,7 +93,7 @@ export class ProveedoresComponent implements OnInit {
       return;
     }
     this.editandoId.set(null);
-    this.mostrarFormulario.set(true);
+    this.modo.set('formulario');
     this.form.reset({
       ruc: '',
       razonSocial: '',
@@ -108,7 +110,7 @@ export class ProveedoresComponent implements OnInit {
       return;
     }
     this.editandoId.set(proveedor.id);
-    this.mostrarFormulario.set(true);
+    this.modo.set('formulario');
     this.form.reset({
       ruc: proveedor.ruc,
       razonSocial: proveedor.razonSocial,
@@ -121,7 +123,16 @@ export class ProveedoresComponent implements OnInit {
   }
 
   cancelar(): void {
-    this.mostrarFormulario.set(false);
+    this.modo.set('lista');
+    this.editandoId.set(null);
+    this.form.reset({
+      ruc: '',
+      razonSocial: '',
+      direccion: '',
+      telefono: '',
+      email: '',
+      contacto: ''
+    });
     this.limpiarErrores();
   }
 
@@ -148,7 +159,17 @@ export class ProveedoresComponent implements OnInit {
     peticion.subscribe({
       next: () => {
         this.guardando.set(false);
-        this.mostrarFormulario.set(false);
+        this.modo.set('lista');
+        this.editandoId.set(null);
+        this.form.reset({
+          ruc: '',
+          razonSocial: '',
+          direccion: '',
+          telefono: '',
+          email: '',
+          contacto: ''
+        });
+        this.exito.set(id === null ? 'Proveedor guardado' : 'Proveedor actualizado');
         this.cargar();
       },
       error: (error: HttpErrorResponse) => {
@@ -173,8 +194,28 @@ export class ProveedoresComponent implements OnInit {
     });
   }
 
+  activar(proveedor: ProveedorResponse): void {
+    if (!this.puedeEditar() || proveedor.activo || this.activandoId() !== null) {
+      return;
+    }
+    this.limpiarErrores();
+    this.activandoId.set(proveedor.id);
+    this.service.activar(proveedor.id).subscribe({
+      next: () => {
+        this.activandoId.set(null);
+        this.exito.set(`Proveedor "${proveedor.razonSocial}" activado correctamente.`);
+        this.cargar();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.activandoId.set(null);
+        this.error.set(this.apiError.message(error));
+      }
+    });
+  }
+
   private limpiarErrores(): void {
     this.error.set('');
+    this.exito.set('');
     this.fieldErrors.set({});
   }
 }

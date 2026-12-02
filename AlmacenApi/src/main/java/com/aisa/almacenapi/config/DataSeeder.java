@@ -1,10 +1,10 @@
 package com.aisa.almacenapi.config;
 
+import com.aisa.almacenapi.entity.Categoria;
 import com.aisa.almacenapi.entity.Rol;
-import com.aisa.almacenapi.entity.UnidadMedida;
 import com.aisa.almacenapi.entity.Usuario;
+import com.aisa.almacenapi.repository.CategoriaRepository;
 import com.aisa.almacenapi.repository.RolRepository;
-import com.aisa.almacenapi.repository.UnidadMedidaRepository;
 import com.aisa.almacenapi.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class DataSeeder implements ApplicationRunner {
 
     private final RolRepository rolRepository;
-    private final UnidadMedidaRepository unidadMedidaRepository;
+    private final CategoriaRepository categoriaRepository;
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
 
@@ -33,11 +33,7 @@ public class DataSeeder implements ApplicationRunner {
         Rol administrador = crearRolSiNoExiste("ADMINISTRADOR", "Acceso total al sistema");
         crearRolSiNoExiste("ALMACENERO", "Gestión de almacén");
 
-        crearUnidadSiNoExiste("plancha", "PL");
-        crearUnidadSiNoExiste("kilo", "KG");
-        crearUnidadSiNoExiste("metro", "M");
-        crearUnidadSiNoExiste("galón", "GAL");
-        crearUnidadSiNoExiste("unidad", "UND");
+        asignarCodigosProvisionalesFaltantes();
 
         if (!usuarioRepository.existsByUsername("admin")) {
             usuarioRepository.save(Usuario.builder()
@@ -59,13 +55,21 @@ public class DataSeeder implements ApplicationRunner {
                         .build()));
     }
 
-    private void crearUnidadSiNoExiste(String nombre, String abreviatura) {
-        if (!unidadMedidaRepository.existsByNombre(nombre)) {
-            unidadMedidaRepository.save(UnidadMedida.builder()
-                    .nombre(nombre)
-                    .abreviatura(abreviatura)
-                    .activo(true)
-                    .build());
-        }
+    /**
+     * Asigna un código provisional solo a categorías antiguas que quedaron sin código.
+     * Los códigos existentes se conservan sin modificaciones.
+     */
+    private void asignarCodigosProvisionalesFaltantes() {
+        categoriaRepository.findAll().stream()
+                .filter(categoria -> categoria.getCodigo() == null || categoria.getCodigo().isBlank())
+                .forEach(categoria -> {
+                    String codigo = "CAT-" + categoria.getId();
+                    int sufijo = 1;
+                    while (categoriaRepository.findByCodigoIgnoreCase(codigo).isPresent()) {
+                        codigo = "CAT-" + categoria.getId() + "-" + sufijo++;
+                    }
+                    categoria.setCodigo(codigo);
+                    categoriaRepository.save(categoria);
+                });
     }
 }

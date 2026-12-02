@@ -15,5 +15,7 @@ public interface ProveedorService {
 
     ProveedorResponse actualizar(Long id, ProveedorRequest request);
 
+    ProveedorResponse activar(Long id);
+
     void desactivar(Long id);
 }

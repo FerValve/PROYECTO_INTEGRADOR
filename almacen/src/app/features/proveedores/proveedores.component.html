@@ -1,13 +1,26 @@
 <section class="page">
-  <header class="page-header">
-    <div>
-      <h1>Proveedores</h1>
-      <p>Administra los proveedores de la empresa.</p>
-    </div>
-    @if (puedeEditar()) {
-      <button type="button" class="primary" (click)="abrirNuevo()">Nuevo proveedor</button>
-    }
-  </header>
+  @if (modo() === 'formulario' && puedeEditar()) {
+    <header class="page-header">
+      <div>
+        <h1>{{ editandoId() === null ? 'Nuevo proveedor' : 'Editar proveedor' }}</h1>
+        <p>
+          {{ editandoId() === null
+            ? 'Completa los datos para registrar un nuevo proveedor.'
+            : 'Actualiza los datos del proveedor seleccionado.' }}
+        </p>
+      </div>
+    </header>
+  } @else {
+    <header class="page-header">
+      <div>
+        <h1>Proveedores</h1>
+        <p>Administra los proveedores de la empresa.</p>
+      </div>
+      @if (puedeEditar()) {
+        <button type="button" class="primary" (click)="abrirNuevo()">Nuevo proveedor</button>
+      }
+    </header>
+  }
 
   @if (error()) {
     <div class="alert" role="alert">
@@ -22,9 +35,12 @@
     </div>
   }
 
-  @if (puedeEditar() && mostrarFormulario()) {
+  @if (exito()) {
+    <div class="alert success" role="status">{{ exito() }}</div>
+  }
+
+  @if (modo() === 'formulario' && puedeEditar()) {
     <form class="form-card" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
-      <h2>{{ editandoId() === null ? 'Nuevo proveedor' : 'Editar proveedor' }}</h2>
       <div class="grid">
         <div class="field">
           <label for="prov-ruc">RUC</label>
@@ -67,82 +83,92 @@
         <button type="button" class="secondary" (click)="cancelar()">Cancelar</button>
       </div>
     </form>
-  }
+  } @else {
+    <div class="filtros">
+      <label class="check">
+        <input type="checkbox" [checked]="soloActivos()" (change)="alternarSoloActivos()" />
+        Solo activos
+      </label>
+    </div>
 
-  <div class="filtros">
-    <label class="check">
-      <input type="checkbox" [checked]="soloActivos()" (change)="alternarSoloActivos()" />
-      Solo activos
-    </label>
-  </div>
-
-  <div class="table-card">
-    @if (cargando()) {
-      <p class="empty">Cargando proveedores…</p>
-    } @else {
-      <table>
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>RUC</th>
-            <th>Razón social</th>
-            <th>Dirección</th>
-            <th>Teléfono</th>
-            <th>Email</th>
-            <th>Contacto</th>
-            <th>Estado</th>
-            @if (puedeEditar()) {
-              <th>Acciones</th>
-            }
-          </tr>
-        </thead>
-        <tbody>
-          @for (proveedor of proveedores(); track proveedor.id) {
+    <div class="table-card">
+      @if (cargando()) {
+        <p class="empty">Cargando proveedores…</p>
+      } @else {
+        <table>
+          <thead>
             <tr>
-              <td>{{ proveedor.id }}</td>
-              <td>{{ proveedor.ruc }}</td>
-              <td>{{ proveedor.razonSocial }}</td>
-              <td class="desc">{{ proveedor.direccion || '—' }}</td>
-              <td>{{ proveedor.telefono || '—' }}</td>
-              <td>{{ proveedor.email || '—' }}</td>
-              <td>{{ proveedor.contacto || '—' }}</td>
-              <td>
-                <span class="estado" [class.inactivo]="!proveedor.activo">
-                  {{ proveedor.activo ? 'Activo' : 'Inactivo' }}
-                </span>
-              </td>
+              <th>ID</th>
+              <th>RUC</th>
+              <th>Razón social</th>
+              <th>Dirección</th>
+              <th>Teléfono</th>
+              <th>Email</th>
+              <th>Contacto</th>
+              <th>Estado</th>
               @if (puedeEditar()) {
-                <td class="row-actions">
-                  <button type="button" (click)="editar(proveedor)">Editar</button>
-                  <button
-                    type="button"
-                    class="danger"
-                    [disabled]="!proveedor.activo"
-                    (click)="desactivar(proveedor)"
-                  >
-                    Desactivar
-                  </button>
-                </td>
+                <th>Acciones</th>
               }
             </tr>
-          } @empty {
-            <tr>
-              <td [attr.colspan]="puedeEditar() ? 9 : 8" class="empty">
-                No hay proveedores registrados.
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-      <app-paginador
-        [page]="page()"
-        [size]="size()"
-        [totalElements]="totalElements()"
-        [totalPages]="totalPages()"
-        [first]="first()"
-        [last]="last()"
-        (pageChange)="irAPagina($event)"
-      />
-    }
-  </div>
+          </thead>
+          <tbody>
+            @for (proveedor of proveedores(); track proveedor.id) {
+              <tr>
+                <td>{{ proveedor.id }}</td>
+                <td>{{ proveedor.ruc }}</td>
+                <td>{{ proveedor.razonSocial }}</td>
+                <td class="desc">{{ proveedor.direccion || '—' }}</td>
+                <td>{{ proveedor.telefono || '—' }}</td>
+                <td>{{ proveedor.email || '—' }}</td>
+                <td>{{ proveedor.contacto || '—' }}</td>
+                <td>
+                  <span class="estado" [class.inactivo]="!proveedor.activo">
+                    {{ proveedor.activo ? 'Activo' : 'Inactivo' }}
+                  </span>
+                </td>
+                @if (puedeEditar()) {
+                  <td class="row-actions">
+                    <button type="button" (click)="editar(proveedor)">Editar</button>
+                    @if (proveedor.activo) {
+                      <button
+                        type="button"
+                        class="danger"
+                        (click)="desactivar(proveedor)"
+                      >
+                        Desactivar
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="primary"
+                        [disabled]="activandoId() === proveedor.id"
+                        (click)="activar(proveedor)"
+                      >
+                        Activar
+                      </button>
+                    }
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="puedeEditar() ? 9 : 8" class="empty">
+                  No hay proveedores registrados.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <app-paginador
+          [page]="page()"
+          [size]="size()"
+          [totalElements]="totalElements()"
+          [totalPages]="totalPages()"
+          [first]="first()"
+          [last]="last()"
+          (pageChange)="irAPagina($event)"
+        />
+      }
+    </div>
+  }
 </section>

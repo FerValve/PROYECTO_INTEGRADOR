@@ -9,7 +9,7 @@ export interface PageResponse<T> {
 }
 
 export interface CategoriaRequest {
-  codigo?: string;
+  codigo: string;
   nombre: string;
   descripcion?: string | null;
 }

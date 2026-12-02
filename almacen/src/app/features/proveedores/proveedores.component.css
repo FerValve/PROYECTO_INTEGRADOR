@@ -113,6 +113,12 @@ small {
   font-size: 0.9rem;
 }
 
+.alert.success {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
 .alert ul {
   margin: 0.5rem 0 0;
   padding-left: 1.2rem;
