@@ -6,12 +6,17 @@ import com.aisa.almacenapi.dto.response.UsuarioResponse;
 import com.aisa.almacenapi.entity.Rol;
 import com.aisa.almacenapi.entity.Usuario;
 import com.aisa.almacenapi.exception.BadRequestException;
+import com.aisa.almacenapi.exception.ConflictException;
 import com.aisa.almacenapi.exception.DuplicateResourceException;
 import com.aisa.almacenapi.exception.ResourceNotFoundException;
 import com.aisa.almacenapi.repository.RolRepository;
 import com.aisa.almacenapi.repository.UsuarioRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +25,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class UsuarioServiceImpl implements UsuarioService {
+
+    private static final String ROL_ADMINISTRADOR = "ADMINISTRADOR";
+    private static final String MSG_AUTO_DESACTIVACION = "No puedes desactivar tu propia cuenta";
+    private static final String MSG_ULTIMO_ADMIN = "No se puede desactivar al último administrador activo";
+    private static final String MSG_USUARIO_YA_ACTIVO = "El usuario ya está activo";
 
     private final UsuarioRepository usuarioRepository;
     private final RolRepository rolRepository;
@@ -57,6 +67,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         Usuario usuario = findUsuario(id);
         validarUsernameUnico(request.getUsername(), id);
         Rol rol = findRolActivo(request.getRolId());
+        validarCambioRolUnicoAdministrador(usuario, rol);
 
         usuario.setNombreCompleto(request.getNombreCompleto());
         usuario.setUsername(request.getUsername());
@@ -72,8 +83,56 @@ public class UsuarioServiceImpl implements UsuarioService {
     @Transactional
     public void desactivar(Long id) {
         Usuario usuario = findUsuario(id);
+        validarDesactivacion(usuario);
         usuario.setActivo(false);
         usuarioRepository.save(usuario);
+    }
+
+    @Override
+    @Transactional
+    public UsuarioResponse activar(Long id) {
+        Usuario usuario = findUsuario(id);
+        if (usuario.isActivo()) {
+            throw new ConflictException(MSG_USUARIO_YA_ACTIVO);
+        }
+        usuario.setActivo(true);
+        return toResponse(usuarioRepository.save(usuario));
+    }
+
+    private void validarDesactivacion(Usuario usuario) {
+        if (usuario.getUsername().equalsIgnoreCase(obtenerUsernameAutenticado())) {
+            throw new ConflictException(MSG_AUTO_DESACTIVACION);
+        }
+        if (usuario.isActivo() && esAdministrador(usuario.getRol()) && contarAdministradoresActivos() <= 1) {
+            throw new ConflictException(MSG_ULTIMO_ADMIN);
+        }
+    }
+
+    private void validarCambioRolUnicoAdministrador(Usuario usuario, Rol nuevoRol) {
+        if (usuario.isActivo()
+                && esAdministrador(usuario.getRol())
+                && !esAdministrador(nuevoRol)
+                && contarAdministradoresActivos() <= 1) {
+            throw new ConflictException(MSG_ULTIMO_ADMIN);
+        }
+    }
+
+    private boolean esAdministrador(Rol rol) {
+        return ROL_ADMINISTRADOR.equalsIgnoreCase(rol.getNombre());
+    }
+
+    private long contarAdministradoresActivos() {
+        return usuarioRepository.countActivosByRol(ROL_ADMINISTRADOR);
+    }
+
+    private String obtenerUsernameAutenticado() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            throw new AccessDeniedException("No hay un usuario autenticado");
+        }
+        return authentication.getName();
     }
 
     private Usuario findUsuario(Long id) {

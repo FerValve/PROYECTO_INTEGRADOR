@@ -33,4 +33,8 @@ export class UsuarioService {
   desactivar(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);
   }
+
+  activar(id: number): Observable<UsuarioResponse> {
+    return this.http.patch<UsuarioResponse>(`${this.baseUrl}/${id}/activar`, {});
+  }
 }

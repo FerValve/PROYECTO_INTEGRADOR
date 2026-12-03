@@ -19,23 +19,49 @@ export class CategoriasComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly apiError = inject(ApiErrorService);
 
-  readonly categorias = signal<CategoriaResponse[]>([]);
+  readonly modo = signal<'lista' | 'formulario'>('lista');
+  readonly todas = signal<CategoriaResponse[]>([]);
+  readonly busqueda = signal('');
+  readonly soloActivas = signal(false);
   readonly page = signal(0);
   readonly size = signal(10);
-  readonly totalElements = signal(0);
-  readonly totalPages = signal(0);
-  readonly first = signal(true);
-  readonly last = signal(true);
   readonly cargando = signal(false);
   readonly guardando = signal(false);
-  readonly mostrarFormulario = signal(false);
+  readonly activandoId = signal<number | null>(null);
   readonly editandoId = signal<number | null>(null);
   readonly error = signal('');
+  readonly exito = signal('');
   readonly fieldErrors = signal<Record<string, string>>({});
 
+  readonly filtradas = computed(() => {
+    const termino = this.busqueda().trim().toLocaleLowerCase();
+    const soloActivas = this.soloActivas();
+    return this.todas().filter((categoria) => {
+      if (soloActivas && !categoria.activo) {
+        return false;
+      }
+      if (!termino) {
+        return true;
+      }
+      return categoria.codigo.toLocaleLowerCase().includes(termino)
+        || categoria.nombre.toLocaleLowerCase().includes(termino)
+        || (categoria.descripcion ?? '').toLocaleLowerCase().includes(termino);
+    });
+  });
+
+  readonly totalElements = computed(() => this.filtradas().length);
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.totalElements() / this.size())));
+  readonly categorias = computed(() => {
+    const pagina = Math.min(this.page(), this.totalPages() - 1);
+    const inicio = pagina * this.size();
+    return this.filtradas().slice(inicio, inicio + this.size());
+  });
+  readonly first = computed(() => this.page() === 0);
+  readonly last = computed(() => this.page() >= this.totalPages() - 1);
   readonly puedeEditar = computed(() => this.auth.isAdmin());
 
   readonly form = this.fb.nonNullable.group({
+    codigo: ['', [Validators.required, Validators.maxLength(50)]],
     nombre: ['', [Validators.required, Validators.maxLength(100), Validators.pattern(/\S/)]],
     descripcion: ['']
   });
@@ -50,27 +76,29 @@ export class CategoriasComponent implements OnInit {
 
   cargar(): void {
     this.cargando.set(true);
-    this.service.listar({ page: this.page(), size: this.size() }).subscribe({
-      next: (respuesta) => {
-        this.categorias.set(respuesta.content);
-        this.page.set(respuesta.page);
-        this.size.set(respuesta.size);
-        this.totalElements.set(respuesta.totalElements);
-        this.totalPages.set(respuesta.totalPages);
-        this.first.set(respuesta.first);
-        this.last.set(respuesta.last);
-        this.cargando.set(false);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.error.set(this.apiError.message(error));
-        this.cargando.set(false);
-      }
-    });
+    this.cargarPagina(0, []);
   }
 
   irAPagina(page: number): void {
+    if (page < 0 || page >= this.totalPages()) {
+      return;
+    }
     this.page.set(page);
-    this.cargar();
+  }
+
+  actualizarBusqueda(event: Event): void {
+    this.busqueda.set((event.target as HTMLInputElement).value);
+    this.page.set(0);
+  }
+
+  limpiarBusqueda(): void {
+    this.busqueda.set('');
+    this.page.set(0);
+  }
+
+  alternarSoloActivas(): void {
+    this.soloActivas.update((valor) => !valor);
+    this.page.set(0);
   }
 
   abrirNuevo(): void {
@@ -78,8 +106,8 @@ export class CategoriasComponent implements OnInit {
       return;
     }
     this.editandoId.set(null);
-    this.mostrarFormulario.set(true);
-    this.form.reset({ nombre: '', descripcion: '' });
+    this.modo.set('formulario');
+    this.form.reset({ codigo: '', nombre: '', descripcion: '' });
     this.limpiarErrores();
   }
 
@@ -88,16 +116,19 @@ export class CategoriasComponent implements OnInit {
       return;
     }
     this.editandoId.set(categoria.id);
-    this.mostrarFormulario.set(true);
+    this.modo.set('formulario');
     this.form.reset({
+      codigo: categoria.codigo,
       nombre: categoria.nombre,
       descripcion: categoria.descripcion ?? ''
     });
     this.limpiarErrores();
   }
 
-  cancelar(): void {
-    this.mostrarFormulario.set(false);
+  volver(): void {
+    this.modo.set('lista');
+    this.editandoId.set(null);
+    this.form.reset({ codigo: '', nombre: '', descripcion: '' });
     this.limpiarErrores();
   }
 
@@ -109,6 +140,7 @@ export class CategoriasComponent implements OnInit {
 
     const raw = this.form.getRawValue();
     const request: CategoriaRequest = {
+      codigo: raw.codigo.trim(),
       nombre: raw.nombre.trim(),
       descripcion: raw.descripcion.trim() || null
     };
@@ -120,7 +152,10 @@ export class CategoriasComponent implements OnInit {
     peticion.subscribe({
       next: () => {
         this.guardando.set(false);
-        this.mostrarFormulario.set(false);
+        this.modo.set('lista');
+        this.editandoId.set(null);
+        this.form.reset({ codigo: '', nombre: '', descripcion: '' });
+        this.exito.set(id === null ? 'Categoría guardada' : 'Categoría actualizada');
         this.cargar();
       },
       error: (error: HttpErrorResponse) => {
@@ -145,8 +180,54 @@ export class CategoriasComponent implements OnInit {
     });
   }
 
+  activar(categoria: CategoriaResponse): void {
+    if (!this.puedeEditar() || categoria.activo || this.activandoId() !== null) {
+      return;
+    }
+    this.limpiarErrores();
+    this.activandoId.set(categoria.id);
+    this.service.activar(categoria.id).subscribe({
+      next: () => {
+        this.activandoId.set(null);
+        this.exito.set(`Categoría "${categoria.nombre}" activada correctamente.`);
+        this.cargar();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.activandoId.set(null);
+        this.error.set(this.apiError.message(error));
+      }
+    });
+  }
+
+  private cargarPagina(page: number, acumulado: CategoriaResponse[]): void {
+    this.service.listar({ page, size: 100 }).subscribe({
+      next: (respuesta) => {
+        const categorias = [...acumulado, ...respuesta.content];
+        if (page + 1 < respuesta.totalPages) {
+          this.cargarPagina(page + 1, categorias);
+          return;
+        }
+        this.todas.set(categorias);
+        this.cargando.set(false);
+        this.ajustarPagina();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.error.set(this.apiError.message(error));
+        this.cargando.set(false);
+      }
+    });
+  }
+
+  private ajustarPagina(): void {
+    const ultimaPagina = Math.max(0, this.totalPages() - 1);
+    if (this.page() > ultimaPagina) {
+      this.page.set(ultimaPagina);
+    }
+  }
+
   private limpiarErrores(): void {
     this.error.set('');
+    this.exito.set('');
     this.fieldErrors.set({});
   }
 }

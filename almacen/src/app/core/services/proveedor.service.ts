@@ -25,6 +25,10 @@ export class ProveedorService {
     return this.http.put<ProveedorResponse>(`${this.baseUrl}/${id}`, request);
   }
 
+  activar(id: number): Observable<ProveedorResponse> {
+    return this.http.patch<ProveedorResponse>(`${this.baseUrl}/${id}/activar`, {});
+  }
+
   desactivar(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);
   }

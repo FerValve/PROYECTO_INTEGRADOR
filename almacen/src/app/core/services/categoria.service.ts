@@ -25,6 +25,10 @@ export class CategoriaService {
     return this.http.put<CategoriaResponse>(`${this.baseUrl}/${id}`, request);
   }
 
+  activar(id: number): Observable<CategoriaResponse> {
+    return this.http.patch<CategoriaResponse>(`${this.baseUrl}/${id}/activar`, {});
+  }
+
   desactivar(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);
   }

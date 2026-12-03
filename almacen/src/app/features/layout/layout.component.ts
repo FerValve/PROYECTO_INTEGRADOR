@@ -5,7 +5,7 @@ import { AuthService } from '../../core/services/auth.service';
 interface MenuItem {
   label: string;
   path: string;
-  adminOnly?: boolean;
+  roles: string[];
 }
 
 @Component({
@@ -19,19 +19,29 @@ export class LayoutComponent {
 
   readonly user = this.auth.currentUser;
   readonly menu: MenuItem[] = [
-    { label: 'Inicio', path: '/' },
-    { label: 'Categorías', path: '/categorias' },
-    { label: 'Productos', path: '/productos' },
-    { label: 'Proveedores', path: '/proveedores' },
-    { label: 'Ingresos', path: '/ingresos' },
-    { label: 'Salidas', path: '/salidas' },
-    { label: 'Kardex', path: '/kardex' },
-    { label: 'Usuarios', path: '/usuarios', adminOnly: true }
+    { label: 'Inicio', path: '/', roles: ['ADMINISTRADOR', 'ALMACENERO'] },
+    { label: 'Categorías', path: '/categorias', roles: ['ADMINISTRADOR'] },
+    { label: 'Productos', path: '/productos', roles: ['ADMINISTRADOR'] },
+    { label: 'Proveedores', path: '/proveedores', roles: ['ADMINISTRADOR', 'ALMACENERO'] },
+    { label: 'Carga inicial', path: '/carga-inicial', roles: ['ADMINISTRADOR'] },
+    { label: 'Ingresos', path: '/ingresos', roles: ['ADMINISTRADOR', 'ALMACENERO'] },
+    { label: 'Salidas', path: '/salidas', roles: ['ADMINISTRADOR', 'ALMACENERO'] },
+    { label: 'Movimientos', path: '/movimientos', roles: ['ADMINISTRADOR'] },
+    { label: 'Existencias', path: '/existencias', roles: ['ADMINISTRADOR', 'ALMACENERO'] },
+    { label: 'Kardex', path: '/kardex', roles: ['ADMINISTRADOR'] },
+    { label: 'Usuarios', path: '/usuarios', roles: ['ADMINISTRADOR'] }
   ];
 
-  readonly visibleMenu = computed(() =>
-    this.menu.filter((item) => !item.adminOnly || this.auth.isAdmin())
-  );
+  readonly visibleMenu = computed(() => {
+    const items = this.menu.filter((item) => item.roles.some((role) => this.auth.hasRole(role)));
+    if (this.auth.isAdmin()) {
+      return items;
+    }
+    const ordenAlmacenero = ['/', '/existencias', '/ingresos', '/salidas', '/proveedores'];
+    return [...items].sort(
+      (a, b) => ordenAlmacenero.indexOf(a.path) - ordenAlmacenero.indexOf(b.path)
+    );
+  });
 
   activeOptions(path: string): { exact: boolean } {
     return { exact: path === '/' };

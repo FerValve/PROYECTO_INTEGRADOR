@@ -1,0 +1,211 @@
+<section>
+  <header class="page-header">
+    <div>
+      <h1>Registro de ingresos</h1>
+      <p>Registra compras y devoluciones de mercadería al almacén.</p>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="alert" role="alert">
+      <strong>{{ error() }}</strong>
+      @if (fieldErrorList.length) {
+        <ul>
+          @for (item of fieldErrorList; track item.campo) {
+            <li><b>{{ item.campo }}</b>: {{ item.mensaje }}</li>
+          }
+        </ul>
+      }
+    </div>
+  }
+
+  @if (exito()) {
+    <div class="alert success" role="status">{{ exito() }}</div>
+  }
+
+  @if (!cargandoCatalogos() && proveedores().length === 0) {
+    <div class="alert" role="alert">
+      No hay proveedores activos. Registra o activa un proveedor para poder registrar ingresos.
+    </div>
+  }
+
+  <form class="form-card" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+    <div class="grid">
+      <div class="field">
+        <label for="ingreso-fecha">Fecha</label>
+        <input id="ingreso-fecha" type="date" formControlName="fecha" />
+        @if (form.controls.fecha.touched && form.controls.fecha.hasError('required')) {
+          <span class="field-error">La fecha es obligatoria.</span>
+        }
+        @if (fieldErrors()['fecha']) {
+          <span class="field-error">{{ fieldErrors()['fecha'] }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="ingreso-proveedor">Proveedor</label>
+        <select id="ingreso-proveedor" formControlName="proveedorId">
+          <option [ngValue]="null" disabled>Seleccione un proveedor</option>
+          @for (proveedor of proveedores(); track proveedor.id) {
+            <option [ngValue]="proveedor.id">{{ proveedor.ruc }} — {{ proveedor.razonSocial }}</option>
+          }
+        </select>
+        @if (form.controls.proveedorId.touched && form.controls.proveedorId.hasError('required')) {
+          <span class="field-error">El proveedor es obligatorio.</span>
+        }
+        @if (fieldErrors()['proveedorId']) {
+          <span class="field-error">{{ fieldErrors()['proveedorId'] }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="ingreso-tipo-documento">Tipo de documento</label>
+        <select id="ingreso-tipo-documento" formControlName="tipoDocumento">
+          @for (tipo of tiposDocumento; track tipo.valor) {
+            <option [ngValue]="tipo.valor">{{ tipo.etiqueta }}</option>
+          }
+        </select>
+        @if (fieldErrors()['tipoDocumento']) {
+          <span class="field-error">{{ fieldErrors()['tipoDocumento'] }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="ingreso-numero-documento">Número de documento</label>
+        <input id="ingreso-numero-documento" type="text" formControlName="numeroDocumento" maxlength="50" />
+        @if (form.controls.numeroDocumento.touched && form.controls.numeroDocumento.hasError('required')) {
+          <span class="field-error">El número de documento es obligatorio.</span>
+        }
+        @if (form.controls.numeroDocumento.touched && form.controls.numeroDocumento.hasError('maxlength')) {
+          <span class="field-error">El número de documento no puede superar los 50 caracteres.</span>
+        }
+        @if (fieldErrors()['numeroDocumento']) {
+          <span class="field-error">{{ fieldErrors()['numeroDocumento'] }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="ingreso-motivo">Motivo</label>
+        <select id="ingreso-motivo" formControlName="motivo">
+          @for (motivo of motivos; track motivo.valor) {
+            <option [ngValue]="motivo.valor">{{ motivo.etiqueta }}</option>
+          }
+        </select>
+        @if (fieldErrors()['motivo']) {
+          <span class="field-error">{{ fieldErrors()['motivo'] }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="ingreso-observacion">Observación (opcional)</label>
+        <input id="ingreso-observacion" type="text" formControlName="observacion" maxlength="255" />
+        @if (form.controls.observacion.touched && form.controls.observacion.hasError('maxlength')) {
+          <span class="field-error">La observación no puede superar los 255 caracteres.</span>
+        }
+      </div>
+    </div>
+
+    <div class="lineas-header">
+      <h2>Productos</h2>
+      <button type="button" class="small" (click)="agregarLinea()" [disabled]="guardando()">
+        + Agregar producto
+      </button>
+    </div>
+
+    @if (cargandoCatalogos()) {
+      <div class="empty">Cargando productos y proveedores...</div>
+    } @else if (productos().length === 0) {
+      <div class="empty">No hay productos activos disponibles.</div>
+    } @else {
+      <div class="lineas">
+        @for (linea of lineas.controls; track linea; let i = $index) {
+          <div class="linea">
+            <div class="grid">
+              <div class="field">
+                <label [for]="'ingreso-producto-' + i">Producto</label>
+                <select [id]="'ingreso-producto-' + i" [formControl]="linea.controls.productoId">
+                  <option [ngValue]="null" disabled>Seleccione un producto</option>
+                  @for (producto of productos(); track producto.id) {
+                    <option [ngValue]="producto.id">
+                      {{ producto.codigo }} — {{ producto.descripcion }}{{ producto.activo ? '' : ' (inactivo)' }}
+                    </option>
+                  }
+                </select>
+                @if (linea.controls.productoId.touched && linea.controls.productoId.hasError('required')) {
+                  <span class="field-error">El producto es obligatorio.</span>
+                }
+                @if (errorLinea(i, 'productoId')) {
+                  <span class="field-error">{{ errorLinea(i, 'productoId') }}</span>
+                }
+              </div>
+
+              <div class="field">
+                <label [for]="'ingreso-cantidad-' + i">Cantidad</label>
+                <input
+                  [id]="'ingreso-cantidad-' + i"
+                  type="number"
+                  step="0.001"
+                  min="0.001"
+                  [formControl]="linea.controls.cantidad"
+                />
+                @if (linea.controls.cantidad.touched && linea.controls.cantidad.hasError('required')) {
+                  <span class="field-error">La cantidad es obligatoria.</span>
+                }
+                @if (linea.controls.cantidad.touched && linea.controls.cantidad.hasError('min')) {
+                  <span class="field-error">La cantidad debe ser mayor a 0.</span>
+                }
+                @if (errorLinea(i, 'cantidad')) {
+                  <span class="field-error">{{ errorLinea(i, 'cantidad') }}</span>
+                }
+              </div>
+
+              <div class="field">
+                <label [for]="'ingreso-costo-' + i">Costo unitario</label>
+                <input
+                  [id]="'ingreso-costo-' + i"
+                  type="number"
+                  step="0.0001"
+                  min="0.0001"
+                  [formControl]="linea.controls.costoUnitario"
+                />
+                @if (linea.controls.costoUnitario.touched && linea.controls.costoUnitario.hasError('required')) {
+                  <span class="field-error">El costo unitario es obligatorio.</span>
+                }
+                @if (linea.controls.costoUnitario.touched && linea.controls.costoUnitario.hasError('min')) {
+                  <span class="field-error">El costo unitario debe ser mayor a 0.</span>
+                }
+                @if (errorLinea(i, 'costoUnitario')) {
+                  <span class="field-error">{{ errorLinea(i, 'costoUnitario') }}</span>
+                }
+              </div>
+
+              <div class="field">
+                <label>Subtotal</label>
+                <strong class="subtotal">{{ subtotalLinea(linea) | moneda }}</strong>
+                <button
+                  type="button"
+                  class="danger small quitar"
+                  (click)="quitarLinea(i)"
+                  [disabled]="lineas.length === 1 || guardando()"
+                >
+                  Quitar
+                </button>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    <div class="total">
+      <span>Total del ingreso</span>
+      <strong>{{ total | moneda }}</strong>
+    </div>
+
+    <div class="actions">
+      <button type="submit" class="primary" [disabled]="guardando() || cargandoCatalogos() || proveedores().length === 0">
+        {{ guardando() ? 'Registrando...' : 'Registrar ingreso' }}
+      </button>
+    </div>
+  </form>
+</section>

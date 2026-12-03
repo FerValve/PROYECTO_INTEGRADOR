@@ -1,21 +1,24 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
 import { roleGuard } from './core/guards/role.guard';
-import { AccessDeniedComponent } from './features/access-denied/access-denied.component';
-import { LoginComponent } from './features/auth/login/login.component';
-import { CategoriasComponent } from './features/categorias/categorias.component';
-import { DashboardComponent } from './features/dashboard/dashboard.component';
 import { LayoutComponent } from './features/layout/layout.component';
-import { PlaceholderComponent } from './features/placeholder/placeholder.component';
-import { ProductosComponent } from './features/productos/productos.component';
-import { ProveedoresComponent } from './features/proveedores/proveedores.component';
-import { UsuariosComponent } from './features/usuarios/usuarios.component';
+
+const ROLES_ALMACEN = ['ADMINISTRADOR', 'ALMACENERO'];
+const ROLES_ADMIN = ['ADMINISTRADOR'];
 
 export const routes: Routes = [
-  { path: 'login', component: LoginComponent, title: 'Iniciar sesión' },
+  {
+    path: 'login',
+    loadComponent: () =>
+      import('./features/auth/login/login.component').then((m) => m.LoginComponent),
+    title: 'Iniciar sesión'
+  },
   {
     path: 'acceso-denegado',
-    component: AccessDeniedComponent,
+    loadComponent: () =>
+      import('./features/access-denied/access-denied.component').then(
+        (m) => m.AccessDeniedComponent
+      ),
     canActivate: [authGuard],
     title: 'Acceso denegado'
   },
@@ -24,51 +27,102 @@ export const routes: Routes = [
     component: LayoutComponent,
     canActivate: [authGuard],
     children: [
-      { path: '', component: DashboardComponent, title: 'Inicio' },
+      {
+        path: '',
+        loadComponent: () =>
+          import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
+        canActivate: [roleGuard],
+        data: { roles: ROLES_ALMACEN },
+        title: 'Inicio'
+      },
       {
         path: 'categorias',
-        component: CategoriasComponent,
+        loadComponent: () =>
+          import('./features/categorias/categorias.component').then((m) => m.CategoriasComponent),
         canActivate: [roleGuard],
-        data: { roles: ['ADMINISTRADOR', 'ALMACENERO'] },
+        data: { roles: ROLES_ADMIN },
         title: 'Categorías'
       },
       {
         path: 'productos',
-        component: ProductosComponent,
+        loadComponent: () =>
+          import('./features/productos/productos.component').then((m) => m.ProductosComponent),
         canActivate: [roleGuard],
-        data: { roles: ['ADMINISTRADOR', 'ALMACENERO'] },
+        data: { roles: ROLES_ADMIN },
         title: 'Productos'
       },
       {
         path: 'proveedores',
-        component: ProveedoresComponent,
+        loadComponent: () =>
+          import('./features/proveedores/proveedores.component').then(
+            (m) => m.ProveedoresComponent
+          ),
         canActivate: [roleGuard],
-        data: { roles: ['ADMINISTRADOR', 'ALMACENERO'] },
+        data: { roles: ROLES_ALMACEN },
         title: 'Proveedores'
       },
       {
+        path: 'carga-inicial',
+        loadComponent: () =>
+          import('./features/carga-inicial/carga-inicial.component').then(
+            (m) => m.CargaInicialComponent
+          ),
+        canActivate: [roleGuard],
+        data: { roles: ROLES_ADMIN },
+        title: 'Carga inicial'
+      },
+      {
         path: 'ingresos',
-        component: PlaceholderComponent,
-        data: { titulo: 'Ingresos' },
+        loadComponent: () =>
+          import('./features/ingresos/ingresos.component').then((m) => m.IngresosComponent),
+        canActivate: [roleGuard],
+        data: { roles: ROLES_ALMACEN },
         title: 'Ingresos'
       },
       {
         path: 'salidas',
-        component: PlaceholderComponent,
-        data: { titulo: 'Salidas' },
+        loadComponent: () =>
+          import('./features/salidas/salidas.component').then((m) => m.SalidasComponent),
+        canActivate: [roleGuard],
+        data: { roles: ROLES_ALMACEN },
         title: 'Salidas'
       },
       {
+        path: 'movimientos',
+        loadComponent: () =>
+          import('./features/movimientos/movimientos.component').then(
+            (m) => m.MovimientosComponent
+          ),
+        canActivate: [roleGuard],
+        data: { roles: ROLES_ADMIN },
+        title: 'Movimientos'
+      },
+      {
+        path: 'existencias',
+        loadComponent: () =>
+          import('./features/existencias/existencias.component').then(
+            (m) => m.ExistenciasComponent
+          ),
+        canActivate: [roleGuard],
+        data: { roles: ROLES_ALMACEN },
+        title: 'Existencias'
+      },
+      {
         path: 'kardex',
-        component: PlaceholderComponent,
-        data: { titulo: 'Kardex' },
+        loadComponent: () =>
+          import('./features/placeholder/placeholder.component').then(
+            (m) => m.PlaceholderComponent
+          ),
+        canActivate: [roleGuard],
+        data: { roles: ROLES_ADMIN, titulo: 'Kardex' },
         title: 'Kardex'
       },
       {
         path: 'usuarios',
-        component: UsuariosComponent,
+        loadComponent: () =>
+          import('./features/usuarios/usuarios.component').then((m) => m.UsuariosComponent),
         canActivate: [roleGuard],
-        data: { roles: ['ADMINISTRADOR'] },
+        data: { roles: ROLES_ADMIN },
         title: 'Usuarios'
       }
     ]

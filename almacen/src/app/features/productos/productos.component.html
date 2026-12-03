@@ -1,13 +1,26 @@
 <section class="page">
-  <header class="page-header">
-    <div>
-      <h1>Productos</h1>
-      <p>Administra el catálogo de productos.</p>
-    </div>
-    @if (puedeEditar()) {
-      <button type="button" class="primary" (click)="abrirNuevo()">Nuevo producto</button>
-    }
-  </header>
+  @if (modo() === 'formulario' && puedeEditar()) {
+    <header class="page-header">
+      <div>
+        <h1>{{ editandoId() === null ? 'Nuevo producto' : 'Editar producto' }}</h1>
+        <p>
+          {{ editandoId() === null
+            ? 'Completa los datos para registrar un nuevo producto.'
+            : 'Actualiza los datos del producto seleccionado.' }}
+        </p>
+      </div>
+    </header>
+  } @else {
+    <header class="page-header">
+      <div>
+        <h1>Productos</h1>
+        <p>Administra el catálogo de productos.</p>
+      </div>
+      @if (puedeEditar()) {
+        <button type="button" class="primary" (click)="abrirNuevo()">Nuevo producto</button>
+      }
+    </header>
+  }
 
   @if (error()) {
     <div class="alert" role="alert">
@@ -22,9 +35,12 @@
     </div>
   }
 
-  @if (puedeEditar() && mostrarFormulario()) {
+  @if (exito()) {
+    <div class="alert success" role="status">{{ exito() }}</div>
+  }
+
+  @if (modo() === 'formulario' && puedeEditar()) {
     <form class="form-card" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
-      <h2>{{ editandoId() === null ? 'Nuevo producto' : 'Editar producto' }}</h2>
       <div class="grid">
         <div class="field">
           <label for="prod-codigo">Código</label>
@@ -54,16 +70,29 @@
         </div>
         <div class="field">
           <label for="prod-unidad">Unidad de medida</label>
-          <select id="prod-unidad" formControlName="unidadMedidaId">
-            <option [ngValue]="null">Seleccione una unidad</option>
-            @for (unidad of unidades(); track unidad.id) {
-              <option [ngValue]="unidad.id">
-                {{ unidad.nombre }} ({{ unidad.abreviatura }})
-              </option>
+          <div class="unidad-selector">
+            <select id="prod-unidad" formControlName="unidadMedidaId">
+              <option [ngValue]="null">Seleccione una unidad de medida</option>
+              @for (unidad of unidades(); track unidad.id) {
+                <option [ngValue]="unidad.id">
+                  {{ unidad.nombre }}{{ unidad.abreviatura ? ' (' + unidad.abreviatura + ')' : '' }}
+                </option>
+              }
+            </select>
+            @if (puedeEditar()) {
+              <button
+                type="button"
+                class="icon"
+                (click)="abrirUnidades()"
+                title="Gestionar unidades de medida"
+                aria-label="Gestionar unidades de medida"
+              >
+                +
+              </button>
             }
-          </select>
+          </div>
           @if (form.controls.unidadMedidaId.invalid && form.controls.unidadMedidaId.touched) {
-            <small>Seleccione una unidad activa.</small>
+            <small>Seleccione una unidad de medida.</small>
           }
         </div>
         <div class="field">
@@ -85,92 +114,213 @@
         <button type="button" class="secondary" (click)="cancelar()">Cancelar</button>
       </div>
     </form>
-  }
+  } @else {
+    <div class="filtros">
+      <div class="search-field">
+        <input
+          type="search"
+          placeholder="Buscar por código o descripción…"
+          aria-label="Buscar productos"
+          [value]="busqueda()"
+          (input)="actualizarBusqueda($event)"
+        />
+        @if (busqueda()) {
+          <button
+            type="button"
+            class="clear-search"
+            (click)="limpiarBusqueda()"
+            aria-label="Limpiar búsqueda"
+            title="Limpiar búsqueda"
+          >
+            ×
+          </button>
+        }
+      </div>
+      <label class="check">
+        <input type="checkbox" [checked]="soloActivos()" (change)="alternarSoloActivos()" />
+        Solo activos
+      </label>
+    </div>
 
-  <div class="filtros">
-    <input
-      type="search"
-      placeholder="Buscar por código o descripción…"
-      aria-label="Buscar productos"
-      [value]="busqueda()"
-      (input)="busqueda.set($any($event.target).value)"
-      (keyup.enter)="buscar()"
-    />
-    <button type="button" class="primary" (click)="buscar()">Buscar</button>
-    <button type="button" (click)="busqueda.set(''); buscar()">Limpiar</button>
-    <label class="check">
-      <input type="checkbox" [checked]="soloActivos()" (change)="alternarSoloActivos()" />
-      Solo activos
-    </label>
-  </div>
-
-  <div class="table-card">
-    @if (cargando()) {
-      <p class="empty">Cargando productos…</p>
-    } @else {
-      <table>
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Código</th>
-            <th>Descripción</th>
-            <th>Categoría</th>
-            <th>Unidad</th>
-            <th>Stock mín.</th>
-            <th>Stock actual</th>
-            <th>Estado</th>
-            @if (puedeEditar()) {
-              <th>Acciones</th>
-            }
-          </tr>
-        </thead>
-        <tbody>
-          @for (producto of productos(); track producto.id) {
+    <div class="table-card">
+      @if (cargando()) {
+        <p class="empty">Cargando productos…</p>
+      } @else {
+        <table>
+          <thead>
             <tr>
-              <td>{{ producto.id }}</td>
-              <td>{{ producto.codigo }}</td>
-              <td class="desc">{{ producto.descripcion }}</td>
-              <td>{{ producto.categoriaNombre }}</td>
-              <td>{{ producto.unidadMedidaAbreviatura || producto.unidadMedidaNombre }}</td>
-              <td>{{ producto.stockMinimo }}</td>
-              <td>{{ producto.stockActual }}</td>
-              <td>
-                <span class="estado" [class.inactivo]="!producto.activo">
-                  {{ producto.activo ? 'Activo' : 'Inactivo' }}
-                </span>
-              </td>
+              <th>Código</th>
+              <th>Descripción</th>
+              <th>Categoría</th>
+              <th>Unidad</th>
+              <th>Stock mín.</th>
+              <th>Stock actual</th>
+              <th>Estado</th>
               @if (puedeEditar()) {
-                <td class="row-actions">
-                  <button type="button" (click)="editar(producto)">Editar</button>
-                  <button
-                    type="button"
-                    class="danger"
-                    [disabled]="!producto.activo"
-                    (click)="desactivar(producto)"
-                  >
-                    Desactivar
-                  </button>
-                </td>
+                <th>Acciones</th>
               }
             </tr>
-          } @empty {
-            <tr>
-              <td [attr.colspan]="puedeEditar() ? 9 : 8" class="empty">
-                No hay productos registrados.
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-      <app-paginador
-        [page]="page()"
-        [size]="size()"
-        [totalElements]="totalElements()"
-        [totalPages]="totalPages()"
-        [first]="first()"
-        [last]="last()"
-        (pageChange)="irAPagina($event)"
-      />
-    }
-  </div>
+          </thead>
+          <tbody>
+            @for (producto of productos(); track producto.id) {
+              <tr>
+                <td>{{ producto.codigo }}</td>
+                <td class="desc">{{ producto.descripcion }}</td>
+                <td>{{ producto.categoriaNombre || '—' }}</td>
+                <td>{{ producto.unidadMedidaAbreviatura || producto.unidadMedidaNombre }}</td>
+                <td>{{ producto.stockMinimo }}</td>
+                <td>{{ producto.stockActual }}</td>
+                <td>
+                  <span class="estado" [class.inactivo]="!producto.activo">
+                    {{ producto.activo ? 'Activo' : 'Inactivo' }}
+                  </span>
+                </td>
+                @if (puedeEditar()) {
+                  <td class="row-actions">
+                    <button type="button" (click)="editar(producto)">Editar</button>
+                    @if (producto.activo) {
+                      <button
+                        type="button"
+                        class="danger"
+                        (click)="desactivar(producto)"
+                      >
+                        Desactivar
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="primary"
+                        [disabled]="activandoId() === producto.id"
+                        (click)="activar(producto)"
+                      >
+                        Activar
+                      </button>
+                    }
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="puedeEditar() ? 8 : 7" class="empty">
+                  No hay productos registrados.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <app-paginador
+          [page]="page()"
+          [size]="size()"
+          [totalElements]="totalElements()"
+          [totalPages]="totalPages()"
+          [first]="first()"
+          [last]="last()"
+          (pageChange)="irAPagina($event)"
+        />
+      }
+    </div>
+  }
 </section>
+
+@if (mostrarUnidades()) {
+  <div class="modal-backdrop" (click)="cerrarUnidades()">
+    <div
+      class="modal modal-unidades"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Unidades de medida"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-header">
+        <div>
+          <h2>Unidades de medida</h2>
+          <p>Crea o elimina las unidades disponibles para los productos.</p>
+        </div>
+        <button
+          type="button"
+          class="modal-close"
+          (click)="cerrarUnidades()"
+          [disabled]="guardandoUnidad()"
+          aria-label="Cerrar modal"
+          title="Cerrar"
+        >
+          ×
+        </button>
+      </header>
+
+      @if (errorUnidades()) {
+        <div class="alert" role="alert">
+          <strong>{{ errorUnidades() }}</strong>
+          @if (fieldErrorUnidadList.length) {
+            <ul>
+              @for (item of fieldErrorUnidadList; track item.campo) {
+                <li><b>{{ item.campo }}</b>: {{ item.mensaje }}</li>
+              }
+            </ul>
+          }
+        </div>
+      }
+
+      <form class="unidad-form" [formGroup]="unidadForm" (ngSubmit)="agregarUnidad()" novalidate>
+        <div class="field">
+          <label for="unidad-nombre">Nueva unidad</label>
+          <input
+            id="unidad-nombre"
+            type="text"
+            formControlName="nombre"
+            maxlength="50"
+            placeholder="Ej. caja"
+          />
+          @if (unidadForm.controls.nombre.invalid && unidadForm.controls.nombre.touched) {
+            <small>El nombre es obligatorio y no puede superar 50 caracteres.</small>
+          }
+          @if (unidadErrorCampo('nombre')) {
+            <small>{{ unidadErrorCampo('nombre') }}</small>
+          }
+        </div>
+        <button type="submit" class="primary" [disabled]="guardandoUnidad()">
+          {{ guardandoUnidad() ? 'Agregando…' : 'Agregar' }}
+        </button>
+      </form>
+
+      <h3>Unidades existentes</h3>
+      @if (unidades().length === 0) {
+        <p class="empty">No hay unidades de medida creadas.</p>
+      } @else {
+        <ul class="unidades-lista">
+          @for (unidad of unidades(); track unidad.id) {
+            <li>
+              <span>{{ unidad.nombre }}</span>
+              <button
+                type="button"
+                class="danger icon"
+                (click)="eliminarUnidad(unidad)"
+                [disabled]="eliminandoUnidadId() === unidad.id"
+                [title]="'Eliminar ' + unidad.nombre"
+                aria-label="Eliminar unidad de medida"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 6h18" />
+                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                  <path d="M10 11v6" />
+                  <path d="M14 11v6" />
+                  <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                </svg>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </div>
+}

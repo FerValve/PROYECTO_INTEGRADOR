@@ -7,11 +7,13 @@ import com.aisa.almacenapi.entity.Categoria;
 import com.aisa.almacenapi.entity.Producto;
 import com.aisa.almacenapi.entity.UnidadMedida;
 import com.aisa.almacenapi.exception.BadRequestException;
+import com.aisa.almacenapi.exception.ConflictException;
 import com.aisa.almacenapi.exception.DuplicateResourceException;
 import com.aisa.almacenapi.exception.ResourceNotFoundException;
 import com.aisa.almacenapi.repository.CategoriaRepository;
 import com.aisa.almacenapi.repository.ProductoRepository;
 import com.aisa.almacenapi.repository.UnidadMedidaRepository;
+import java.math.BigDecimal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -53,7 +55,8 @@ public class ProductoServiceImpl implements ProductoService {
                 .categoria(categoria)
                 .unidadMedida(unidad)
                 .stockMinimo(request.getStockMinimo())
-                .stockActual(0)
+                .stockActual(BigDecimal.ZERO)
+                .costoPromedio(BigDecimal.ZERO)
                 .activo(true)
                 .build());
         return toResponse(producto);
@@ -73,6 +76,21 @@ public class ProductoServiceImpl implements ProductoService {
         producto.setCategoria(categoria);
         producto.setUnidadMedida(unidad);
         producto.setStockMinimo(request.getStockMinimo());
+        return toResponse(productoRepository.save(producto));
+    }
+
+    @Override
+    @Transactional
+    public ProductoResponse activar(Long id) {
+        Producto producto = findProducto(id);
+        if (producto.isActivo()) {
+            throw new ConflictException("El producto ya está activo");
+        }
+        Categoria categoria = producto.getCategoria();
+        if (categoria == null || !categoria.isActivo()) {
+            throw new ConflictException("No se puede activar: la categoría del producto está inactiva");
+        }
+        producto.setActivo(true);
         return toResponse(productoRepository.save(producto));
     }
 
@@ -125,12 +143,14 @@ public class ProductoServiceImpl implements ProductoService {
                 producto.getCodigo(),
                 producto.getDescripcion(),
                 categoria != null ? categoria.getId() : null,
+                categoria != null ? categoria.getCodigo() : null,
                 categoria != null ? categoria.getNombre() : null,
                 unidad != null ? unidad.getId() : null,
                 unidad != null ? unidad.getNombre() : null,
                 unidad != null ? unidad.getAbreviatura() : null,
                 producto.getStockMinimo(),
                 producto.getStockActual(),
+                producto.getCostoPromedio(),
                 producto.isActivo(),
                 producto.getCreatedAt(),
                 producto.getUpdatedAt()

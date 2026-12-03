@@ -4,6 +4,7 @@ import com.aisa.almacenapi.dto.request.ProveedorRequest;
 import com.aisa.almacenapi.dto.response.PageResponse;
 import com.aisa.almacenapi.dto.response.ProveedorResponse;
 import com.aisa.almacenapi.entity.Proveedor;
+import com.aisa.almacenapi.exception.ConflictException;
 import com.aisa.almacenapi.exception.DuplicateResourceException;
 import com.aisa.almacenapi.exception.ResourceNotFoundException;
 import com.aisa.almacenapi.repository.ProveedorRepository;
@@ -64,6 +65,17 @@ public class ProveedorServiceImpl implements ProveedorService {
         proveedor.setTelefono(request.getTelefono());
         proveedor.setEmail(request.getEmail());
         proveedor.setContacto(request.getContacto());
+        return toResponse(proveedorRepository.save(proveedor));
+    }
+
+    @Override
+    @Transactional
+    public ProveedorResponse activar(Long id) {
+        Proveedor proveedor = findProveedor(id);
+        if (proveedor.isActivo()) {
+            throw new ConflictException("El proveedor ya está activo");
+        }
+        proveedor.setActivo(true);
         return toResponse(proveedorRepository.save(proveedor));
     }
 

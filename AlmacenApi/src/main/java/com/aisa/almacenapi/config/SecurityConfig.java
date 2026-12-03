@@ -33,17 +33,36 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMINISTRADOR")
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/inventario/saldo-inicial",
+                                "/api/inventario/movimientos/*/anular")
+                        .hasRole("ADMINISTRADOR")
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/inventario/**", "/api/existencias", "/api/existencias/**")
+                        .hasAnyRole("ADMINISTRADOR", "ALMACENERO")
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/inventario/ingresos", "/api/inventario/salidas")
+                        .hasAnyRole("ADMINISTRADOR", "ALMACENERO")
+                        .requestMatchers("/api/inventario/**", "/api/existencias", "/api/existencias/**")
+                        .hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.GET,
                                 "/api/categorias", "/api/categorias/**",
                                 "/api/productos", "/api/productos/**",
-                                "/api/proveedores", "/api/proveedores/**",
+                                "/api/proveedores", "/api/proveedores/**")
+                        .hasAnyRole("ADMINISTRADOR", "ALMACENERO")
+                        .requestMatchers(HttpMethod.GET,
                                 "/api/unidades-medida", "/api/unidades-medida/**")
                         .hasAnyRole("ADMINISTRADOR", "ALMACENERO")
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/unidades-medida", "/api/unidades-medida/**")
+                        .hasRole("ADMINISTRADOR")
+                        .requestMatchers(HttpMethod.DELETE,
+                                "/api/unidades-medida", "/api/unidades-medida/**")
+                        .hasRole("ADMINISTRADOR")
                         .requestMatchers(
                                 "/api/categorias", "/api/categorias/**",
                                 "/api/productos", "/api/productos/**",
-                                "/api/proveedores", "/api/proveedores/**",
-                                "/api/unidades-medida", "/api/unidades-medida/**")
+                                "/api/proveedores", "/api/proveedores/**")
                         .hasRole("ADMINISTRADOR")
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
