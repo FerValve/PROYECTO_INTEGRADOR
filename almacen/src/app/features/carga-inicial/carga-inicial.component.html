@@ -1,0 +1,151 @@
+<section>
+  <header class="page-header">
+    <div>
+      <h1>Carga inicial de inventario</h1>
+      <p>Registra el stock y costo inicial de los productos. Solo se permite una carga por producto.</p>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="alert" role="alert">
+      <strong>{{ error() }}</strong>
+      @if (fieldErrorList.length) {
+        <ul>
+          @for (item of fieldErrorList; track item.campo) {
+            <li><b>{{ item.campo }}</b>: {{ item.mensaje }}</li>
+          }
+        </ul>
+      }
+    </div>
+  }
+
+  @if (exito()) {
+    <div class="alert success" role="status">{{ exito() }}</div>
+  }
+
+  <form class="form-card" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+    <div class="grid">
+      <div class="field">
+        <label for="saldo-fecha">Fecha</label>
+        <input id="saldo-fecha" type="date" formControlName="fecha" />
+        @if (form.controls.fecha.touched && form.controls.fecha.hasError('required')) {
+          <span class="field-error">La fecha es obligatoria.</span>
+        }
+        @if (fieldErrors()['fecha']) {
+          <span class="field-error">{{ fieldErrors()['fecha'] }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="saldo-observacion">Observación (opcional)</label>
+        <input id="saldo-observacion" type="text" formControlName="observacion" maxlength="255" />
+        @if (form.controls.observacion.touched && form.controls.observacion.hasError('maxlength')) {
+          <span class="field-error">La observación no puede superar los 255 caracteres.</span>
+        }
+      </div>
+    </div>
+
+    <div class="lineas-header">
+      <h2>Productos</h2>
+      <button type="button" class="small" (click)="agregarLinea()" [disabled]="guardando()">
+        + Agregar producto
+      </button>
+    </div>
+
+    @if (cargandoProductos()) {
+      <div class="empty">Cargando productos...</div>
+    } @else if (productos().length === 0) {
+      <div class="empty">No hay productos disponibles para la carga inicial.</div>
+    } @else {
+      <div class="lineas">
+        @for (linea of lineas.controls; track linea; let i = $index) {
+          <div class="linea">
+            <div class="grid">
+              <div class="field">
+                <label [for]="'saldo-producto-' + i">Producto</label>
+                <select [id]="'saldo-producto-' + i" [formControl]="linea.controls.productoId">
+                  <option [ngValue]="null" disabled>Seleccione un producto</option>
+                  @for (producto of productos(); track producto.id) {
+                    <option [ngValue]="producto.id">
+                      {{ producto.codigo }} — {{ producto.descripcion }}{{ producto.activo ? '' : ' (inactivo)' }}
+                    </option>
+                  }
+                </select>
+                @if (linea.controls.productoId.touched && linea.controls.productoId.hasError('required')) {
+                  <span class="field-error">El producto es obligatorio.</span>
+                }
+                @if (errorLinea(i, 'productoId')) {
+                  <span class="field-error">{{ errorLinea(i, 'productoId') }}</span>
+                }
+              </div>
+
+              <div class="field">
+                <label [for]="'saldo-cantidad-' + i">Cantidad</label>
+                <input
+                  [id]="'saldo-cantidad-' + i"
+                  type="number"
+                  step="0.001"
+                  min="0.001"
+                  [formControl]="linea.controls.cantidad"
+                />
+                @if (linea.controls.cantidad.touched && linea.controls.cantidad.hasError('required')) {
+                  <span class="field-error">La cantidad es obligatoria.</span>
+                }
+                @if (linea.controls.cantidad.touched && linea.controls.cantidad.hasError('min')) {
+                  <span class="field-error">La cantidad debe ser mayor a 0.</span>
+                }
+                @if (errorLinea(i, 'cantidad')) {
+                  <span class="field-error">{{ errorLinea(i, 'cantidad') }}</span>
+                }
+              </div>
+
+              <div class="field">
+                <label [for]="'saldo-costo-' + i">Costo unitario</label>
+                <input
+                  [id]="'saldo-costo-' + i"
+                  type="number"
+                  step="0.0001"
+                  min="0.0001"
+                  [formControl]="linea.controls.costoUnitario"
+                />
+                @if (linea.controls.costoUnitario.touched && linea.controls.costoUnitario.hasError('required')) {
+                  <span class="field-error">El costo unitario es obligatorio.</span>
+                }
+                @if (linea.controls.costoUnitario.touched && linea.controls.costoUnitario.hasError('min')) {
+                  <span class="field-error">El costo unitario debe ser mayor a 0.</span>
+                }
+                @if (errorLinea(i, 'costoUnitario')) {
+                  <span class="field-error">{{ errorLinea(i, 'costoUnitario') }}</span>
+                }
+              </div>
+
+              <div class="field">
+                <label>Subtotal</label>
+                <strong class="subtotal">{{ subtotalLinea(linea) | moneda }}</strong>
+                <button
+                  type="button"
+                  class="danger small quitar"
+                  (click)="quitarLinea(i)"
+                  [disabled]="lineas.length === 1 || guardando()"
+                >
+                  Quitar
+                </button>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    <div class="total">
+      <span>Total de la carga</span>
+      <strong>{{ total | moneda }}</strong>
+    </div>
+
+    <div class="actions">
+      <button type="submit" class="primary" [disabled]="guardando() || cargandoProductos() || productos().length === 0">
+        {{ guardando() ? 'Registrando...' : 'Registrar carga inicial' }}
+      </button>
+    </div>
+  </form>
+</section>

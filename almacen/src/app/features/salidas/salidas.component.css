@@ -1,0 +1,41 @@
+.lineas-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 1.5rem 0 0.75rem;
+}
+
+.lineas-header h2 {
+  margin: 0;
+}
+
+.lineas {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.linea {
+  padding: 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.producto-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding-top: 0.25rem;
+  color: #475569;
+  font-size: 0.8rem;
+}
+
+.producto-info b {
+  color: #0f172a;
+}
+
+.quitar {
+  align-self: flex-start;
+}

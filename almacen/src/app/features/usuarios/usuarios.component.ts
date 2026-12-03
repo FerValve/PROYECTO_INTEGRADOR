@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { RolResponse, UsuarioResponse } from '../../core/models/usuario.model';
 import { ApiErrorService } from '../../core/services/api-error.service';
+import { AuthService } from '../../core/services/auth.service';
 import { UsuarioService } from '../../core/services/usuario.service';
 
 @Component({
@@ -16,14 +17,17 @@ export class UsuariosComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly service = inject(UsuarioService);
   private readonly apiError = inject(ApiErrorService);
+  private readonly auth = inject(AuthService);
 
+  readonly modo = signal<'lista' | 'formulario'>('lista');
   readonly usuarios = signal<UsuarioResponse[]>([]);
   readonly roles = signal<RolResponse[]>([]);
   readonly cargando = signal(false);
   readonly guardando = signal(false);
-  readonly mostrarFormulario = signal(false);
+  readonly procesandoId = signal<number | null>(null);
   readonly editandoId = signal<number | null>(null);
   readonly error = signal('');
+  readonly exito = signal('');
   readonly fieldErrors = signal<Record<string, string>>({});
 
   readonly form = this.fb.nonNullable.group({
@@ -35,6 +39,10 @@ export class UsuariosComponent implements OnInit {
 
   get fieldErrorList(): { campo: string; mensaje: string }[] {
     return Object.entries(this.fieldErrors()).map(([campo, mensaje]) => ({ campo, mensaje }));
+  }
+
+  esUsuarioActual(usuario: UsuarioResponse): boolean {
+    return this.auth.currentUser()?.username === usuario.username;
   }
 
   ngOnInit(): void {
@@ -61,7 +69,7 @@ export class UsuariosComponent implements OnInit {
 
   abrirNuevo(): void {
     this.editandoId.set(null);
-    this.mostrarFormulario.set(true);
+    this.modo.set('formulario');
     this.form.reset({
       nombreCompleto: '',
       username: '',
@@ -79,7 +87,7 @@ export class UsuariosComponent implements OnInit {
 
   editar(usuario: UsuarioResponse): void {
     this.editandoId.set(usuario.id);
-    this.mostrarFormulario.set(true);
+    this.modo.set('formulario');
     this.form.reset({
       nombreCompleto: usuario.nombreCompleto,
       username: usuario.username,
@@ -92,7 +100,16 @@ export class UsuariosComponent implements OnInit {
   }
 
   cancelar(): void {
-    this.mostrarFormulario.set(false);
+    this.modo.set('lista');
+    this.editandoId.set(null);
+    this.form.reset({
+      nombreCompleto: '',
+      username: '',
+      password: '',
+      rolId: null
+    });
+    this.form.controls.password.setValidators([Validators.minLength(6), Validators.maxLength(100)]);
+    this.form.controls.password.updateValueAndValidity();
     this.limpiarErrores();
   }
 
@@ -123,7 +140,15 @@ export class UsuariosComponent implements OnInit {
     request$.subscribe({
       next: () => {
         this.guardando.set(false);
-        this.mostrarFormulario.set(false);
+        this.modo.set('lista');
+        this.editandoId.set(null);
+        this.form.reset({
+          nombreCompleto: '',
+          username: '',
+          password: '',
+          rolId: null
+        });
+        this.exito.set(id === null ? 'Usuario guardado' : 'Usuario actualizado');
         this.cargar();
       },
       error: (error: HttpErrorResponse) => {
@@ -135,13 +160,43 @@ export class UsuariosComponent implements OnInit {
   }
 
   desactivar(usuario: UsuarioResponse): void {
-    if (!usuario.activo || !window.confirm(`¿Desactivar al usuario "${usuario.username}"?`)) {
+    if (!usuario.activo || this.procesandoId() !== null || this.esUsuarioActual(usuario)) {
       return;
     }
+    if (!window.confirm(`¿Desactivar al usuario "${usuario.username}"?`)) {
+      return;
+    }
+
     this.limpiarErrores();
+    this.procesandoId.set(usuario.id);
     this.service.desactivar(usuario.id).subscribe({
-      next: () => this.cargar(),
+      next: () => {
+        this.procesandoId.set(null);
+        this.exito.set(`Usuario "${usuario.username}" desactivado correctamente.`);
+        this.cargar();
+      },
       error: (error: HttpErrorResponse) => {
+        this.procesandoId.set(null);
+        this.error.set(this.apiError.message(error));
+      }
+    });
+  }
+
+  activar(usuario: UsuarioResponse): void {
+    if (usuario.activo || this.procesandoId() !== null) {
+      return;
+    }
+
+    this.limpiarErrores();
+    this.procesandoId.set(usuario.id);
+    this.service.activar(usuario.id).subscribe({
+      next: () => {
+        this.procesandoId.set(null);
+        this.exito.set(`Usuario "${usuario.username}" activado correctamente.`);
+        this.cargar();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.procesandoId.set(null);
         this.error.set(this.apiError.message(error));
       }
     });
@@ -149,6 +204,7 @@ export class UsuariosComponent implements OnInit {
 
   private limpiarErrores(): void {
     this.error.set('');
+    this.exito.set('');
     this.fieldErrors.set({});
   }
 }

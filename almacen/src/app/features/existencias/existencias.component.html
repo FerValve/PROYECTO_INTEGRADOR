@@ -1,0 +1,143 @@
+<section>
+  <header class="page-header">
+    <div>
+      <h1>Existencias</h1>
+      <p>Consulta el stock disponible y el valor actualizado del inventario.</p>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="alert" role="alert">{{ error() }}</div>
+  }
+
+  <form class="filtros" [formGroup]="filtrosForm" (ngSubmit)="buscar()">
+    <div class="field">
+      <label for="existencia-categoria">Categoría</label>
+      <select id="existencia-categoria" formControlName="categoriaId" (change)="buscar()">
+        <option [ngValue]="null">Todas</option>
+        @for (categoria of categorias(); track categoria.id) {
+          <option [ngValue]="categoria.id">{{ categoria.nombre }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="field busqueda">
+      <label for="existencia-q">Buscar por código o descripción</label>
+      <div class="search-field">
+        <input
+          id="existencia-q"
+          type="search"
+          formControlName="q"
+          placeholder="Ej. CEM-001 o cemento"
+          (input)="programarBusqueda()"
+        />
+        @if (filtrosForm.controls.q.value) {
+          <button
+            type="button"
+            class="clear-search"
+            (click)="limpiarBusqueda()"
+            aria-label="Limpiar búsqueda"
+            title="Limpiar búsqueda"
+          >
+            ×
+          </button>
+        }
+      </div>
+    </div>
+
+    <label class="check">
+      <input type="checkbox" [checked]="soloActivos()" (change)="alternarSoloActivos()" />
+      Solo activos
+    </label>
+  </form>
+
+  <div class="table-card">
+    @if (cargando()) {
+      <div class="empty">Cargando existencias...</div>
+    } @else if (existenciasPagina().length === 0) {
+      <div class="empty">No se encontraron existencias con los filtros seleccionados.</div>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Descripción</th>
+              <th>Categoría</th>
+              <th>Unidad</th>
+              <th class="num">Stock</th>
+              <th class="num">Stock mínimo</th>
+              <th class="num">Costo promedio</th>
+              <th class="num">Valor total</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (existencia of existenciasPagina(); track existencia.id) {
+              <tr
+                [class.bajo-minimo]="existencia.bajoMinimo"
+                [class.inactivo]="!existencia.activo"
+              >
+                <td><strong>{{ existencia.codigo }}</strong></td>
+                <td>{{ existencia.descripcion }}</td>
+                <td>{{ existencia.categoria || '—' }}</td>
+                <td>{{ existencia.unidad || '—' }}</td>
+                <td class="num stock">
+                  {{ existencia.stockActual | number: '1.0-3' }}
+                  @if (existencia.bajoMinimo) {
+                    <span class="alerta-stock">Bajo mínimo</span>
+                  }
+                </td>
+                <td class="num">{{ existencia.stockMinimo | number: '1.0-0' }}</td>
+                <td class="num">{{ existencia.costoPromedio | moneda: 4 }}</td>
+                <td class="num">{{ existencia.valorTotal | moneda }}</td>
+                <td>
+                  @if (existencia.activo) {
+                    <span class="badge activo">Activo</span>
+                  } @else {
+                    <span class="badge inactivo">Inactivo</span>
+                  }
+                </td>
+                <td class="row-actions">
+                  <button
+                    type="button"
+                    class="small"
+                    [attr.aria-label]="'Registrar ingreso de ' + existencia.codigo"
+                    (click)="irAIngreso(existencia.id)"
+                  >
+                    Ingreso
+                  </button>
+                  <button
+                    type="button"
+                    class="small"
+                    [disabled]="!puedeRegistrarSalida(existencia)"
+                    [title]="
+                      puedeRegistrarSalida(existencia)
+                        ? 'Registrar salida'
+                        : 'Producto inactivo o sin stock'
+                    "
+                    [attr.aria-label]="'Registrar salida de ' + existencia.codigo"
+                    (click)="irASalida(existencia.id)"
+                  >
+                    Salida
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <app-paginador
+        [page]="page()"
+        [size]="size()"
+        [totalElements]="totalElementsVisibles()"
+        [totalPages]="totalPagesVisibles()"
+        [first]="firstVisible()"
+        [last]="lastVisible()"
+        (pageChange)="irAPagina($event)"
+      />
+    }
+  </div>
+</section>

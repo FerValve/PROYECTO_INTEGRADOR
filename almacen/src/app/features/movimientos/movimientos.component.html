@@ -1,0 +1,357 @@
+<section>
+  <header class="page-header">
+    <div>
+      <h1>Movimientos</h1>
+      <p>Consulta ingresos, salidas y saldos iniciales del inventario.</p>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="alert" role="alert">
+      <strong>{{ error() }}</strong>
+      @if (fieldErrorList.length) {
+        <ul>
+          @for (item of fieldErrorList; track item.campo) {
+            <li><b>{{ item.campo }}</b>: {{ item.mensaje }}</li>
+          }
+        </ul>
+      }
+    </div>
+  }
+
+  @if (exito()) {
+    <div class="alert success" role="status">{{ exito() }}</div>
+  }
+
+  <form class="filtros" [formGroup]="filtrosForm" (ngSubmit)="buscar()">
+    <div class="field">
+      <label for="mov-tipo">Tipo</label>
+      <select id="mov-tipo" formControlName="tipo">
+        <option value="">Todos</option>
+        <option value="SALDO_INICIAL">Saldo inicial</option>
+        <option value="INGRESO">Ingreso</option>
+        <option value="SALIDA">Salida</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="mov-estado">Estado</label>
+      <select id="mov-estado" formControlName="estado">
+        <option value="">Todos</option>
+        <option value="REGISTRADO">Registrado</option>
+        <option value="ANULADO">Anulado</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="mov-desde">Desde</label>
+      <input id="mov-desde" type="date" formControlName="fechaDesde" />
+    </div>
+
+    <div class="field">
+      <label for="mov-hasta">Hasta</label>
+      <input id="mov-hasta" type="date" formControlName="fechaHasta" />
+    </div>
+
+    <div class="field">
+      <label for="mov-producto">Producto</label>
+      <select id="mov-producto" formControlName="productoId">
+        <option [ngValue]="null">Todos</option>
+        @for (producto of productos(); track producto.id) {
+          <option [ngValue]="producto.id">{{ producto.codigo }} — {{ producto.descripcion }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="acciones-filtros">
+      <button type="submit" class="primary" [disabled]="cargando()">Buscar</button>
+      <button type="button" (click)="limpiarFiltros()" [disabled]="cargando()">Limpiar</button>
+    </div>
+  </form>
+
+  <div class="table-card">
+    @if (cargando()) {
+      <div class="empty">Cargando movimientos...</div>
+    } @else if (movimientos().length === 0) {
+      <div class="empty">No se encontraron movimientos con los filtros seleccionados.</div>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>N.°</th>
+              <th>Fecha</th>
+              <th>Tipo</th>
+              <th>Motivo</th>
+              <th>Estado</th>
+              <th>Proveedor</th>
+              <th>Documento</th>
+              <th>Destino</th>
+              <th>Usuario</th>
+              <th>Registrado</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (fila of movimientos(); track fila.id) {
+              <tr [class.fila-anulada]="fila.estado === 'ANULADO'">
+                <td>#{{ fila.id }}</td>
+                <td>{{ fila.fecha | fecha }}</td>
+                <td>{{ tipoLabel(fila.tipo) }}</td>
+                <td>{{ motivoLabel(fila.motivo) }}</td>
+                <td>
+                  <span
+                    class="estado"
+                    [class.registrado]="fila.estado === 'REGISTRADO'"
+                    [class.anulado]="fila.estado === 'ANULADO'"
+                  >
+                    {{ fila.estado }}
+                  </span>
+                  @if (fila.estado === 'ANULADO') {
+                    <div class="anulado-info">
+                      <span>Por {{ fila.anuladoPorNombre || '—' }}</span>
+                      <span>{{ fila.anuladoAt | fecha: true }}</span>
+                      @if (fila.motivoAnulacion) {
+                        <span class="motivo" [title]="fila.motivoAnulacion">Motivo: {{ fila.motivoAnulacion }}</span>
+                      }
+                    </div>
+                  }
+                </td>
+                <td>{{ fila.proveedorRazonSocial || '—' }}</td>
+                <td>
+                  {{ documentoLabel(fila.tipoDocumento) }}
+                  @if (fila.numeroDocumento) {
+                    <div class="hint">{{ fila.numeroDocumento }}</div>
+                  }
+                </td>
+                <td>{{ fila.destino || '—' }}</td>
+                <td>{{ fila.usuarioNombre || '—' }}</td>
+                <td>{{ fila.createdAt | fecha: true }}</td>
+                <td>
+                  <button type="button" class="small" (click)="verDetalle(fila.id)">Ver detalle</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <app-paginador
+        [page]="page()"
+        [size]="size()"
+        [totalElements]="totalElements()"
+        [totalPages]="totalPages()"
+        [first]="first()"
+        [last]="last()"
+        (pageChange)="irAPagina($event)"
+      />
+    }
+  </div>
+</section>
+
+@if (mostrarDetalle()) {
+  <div class="modal-backdrop" (click)="cerrarDetalle()">
+    <div class="modal" role="dialog" aria-modal="true" aria-label="Detalle del movimiento" (click)="$event.stopPropagation()">
+      <header class="modal-header">
+        <div>
+          <h2>Detalle del movimiento</h2>
+          <p class="hint">Consulta la información registrada y sus líneas.</p>
+        </div>
+        <button
+          type="button"
+          class="modal-close"
+          (click)="cerrarDetalle()"
+          [disabled]="anulando()"
+          aria-label="Cerrar detalle del movimiento"
+          title="Cerrar"
+        >
+          ×
+        </button>
+      </header>
+
+      @if (cargandoDetalle()) {
+        <div class="empty">Cargando detalle...</div>
+      } @else if (errorDetalle()) {
+        <div class="alert" role="alert">{{ errorDetalle() }}</div>
+      } @else if (detalle(); as mov) {
+        <div class="detalle-grid">
+          <div class="detalle-item">
+            <span>Movimiento</span>
+            <strong>#{{ mov.id }} · {{ tipoLabel(mov.tipo) }}</strong>
+          </div>
+          <div class="detalle-item">
+            <span>Fecha</span>
+            <strong>{{ mov.fecha | fecha }}</strong>
+          </div>
+          <div class="detalle-item">
+            <span>Estado</span>
+            <strong>
+              <span
+                class="estado"
+                [class.registrado]="mov.estado === 'REGISTRADO'"
+                [class.anulado]="mov.estado === 'ANULADO'"
+              >
+                {{ mov.estado }}
+              </span>
+            </strong>
+          </div>
+          <div class="detalle-item">
+            <span>Motivo</span>
+            <strong>{{ motivoLabel(mov.motivo) }}</strong>
+          </div>
+          <div class="detalle-item">
+            <span>Proveedor</span>
+            <strong>{{ mov.proveedorRazonSocial || '—' }}</strong>
+          </div>
+          <div class="detalle-item">
+            <span>Documento</span>
+            <strong>
+              {{ documentoLabel(mov.tipoDocumento) }}
+              @if (mov.numeroDocumento) {
+                · {{ mov.numeroDocumento }}
+              }
+            </strong>
+          </div>
+          <div class="detalle-item">
+            <span>Destino</span>
+            <strong>{{ mov.destino || '—' }}</strong>
+          </div>
+          <div class="detalle-item">
+            <span>Usuario registrador</span>
+            <strong>{{ mov.usuarioNombre || '—' }}</strong>
+          </div>
+          <div class="detalle-item">
+            <span>Registrado</span>
+            <strong>{{ mov.createdAt | fecha: true }}</strong>
+          </div>
+          <div class="detalle-item">
+            <span>Observación</span>
+            <strong>{{ mov.observacion || '—' }}</strong>
+          </div>
+        </div>
+
+        @if (mov.estado === 'ANULADO') {
+          <div class="anulacion-info">
+            <strong>Movimiento anulado</strong>
+            <span>Usuario: {{ mov.anuladoPorNombre || '—' }}</span>
+            <span>Fecha y hora: {{ mov.anuladoAt | fecha: true }}</span>
+            <span>Motivo: {{ mov.motivoAnulacion || '—' }}</span>
+          </div>
+        }
+
+        <h3>Líneas del movimiento</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th>Unidad</th>
+                <th class="num">Cantidad</th>
+                <th class="num">Costo unit.</th>
+                <th class="num">Subtotal</th>
+                <th class="num">Saldo cant.</th>
+                <th class="num">Saldo costo prom.</th>
+                @if (mov.estado === 'ANULADO') {
+                  <th class="num">Saldo tras anular</th>
+                  <th class="num">Costo prom. tras anular</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (linea of mov.detalles; track linea.id) {
+                <tr>
+                  <td>
+                    <strong>{{ linea.codigo || '—' }}</strong>
+                    <div class="hint">{{ linea.descripcion || '—' }}</div>
+                  </td>
+                  <td>{{ linea.unidadMedidaAbreviatura || '—' }}</td>
+                  <td class="num">{{ linea.cantidad | number: '1.0-3' }}</td>
+                  <td class="num">{{ linea.costoUnitario | moneda: 4 }}</td>
+                  <td class="num">{{ linea.subtotal | moneda }}</td>
+                  <td class="num">{{ linea.saldoCantidad | number: '1.0-3' }}</td>
+                  <td class="num">{{ linea.saldoCostoPromedio | moneda: 4 }}</td>
+                  @if (mov.estado === 'ANULADO') {
+                    <td class="num">
+                      {{ linea.saldoAnuladoCantidad != null ? (linea.saldoAnuladoCantidad | number: '1.0-3') : '—' }}
+                    </td>
+                    <td class="num">
+                      {{ linea.saldoAnuladoCostoPromedio != null ? (linea.saldoAnuladoCostoPromedio | moneda: 4) : '—' }}
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="total">
+          <span>Total del movimiento</span>
+          <strong>{{ mov.total | moneda }}</strong>
+        </div>
+
+        @if (puedeAnular() && mov.estado === 'REGISTRADO') {
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="danger"
+              (click)="abrirAnulacion()"
+              [disabled]="esSaldoInicial(mov)"
+              [title]="esSaldoInicial(mov) ? 'El saldo inicial no se puede anular' : 'Anular movimiento'"
+            >
+              Anular
+            </button>
+          </div>
+        }
+      }
+    </div>
+  </div>
+}
+
+@if (mostrarAnulacion()) {
+  <div class="modal-backdrop" (click)="cancelarAnulacion()">
+    <div class="modal modal-small" role="dialog" aria-modal="true" aria-label="Anular movimiento" (click)="$event.stopPropagation()">
+      <header class="modal-header">
+        <div>
+          <h2>Anular movimiento</h2>
+          <p class="hint">Indica el motivo de la anulación. Esta acción no se puede revertir.</p>
+        </div>
+      </header>
+
+      @if (errorAnulacion()) {
+        <div class="alert" role="alert">
+          <strong>{{ errorAnulacion() }}</strong>
+          @if (fieldErrorAnulacionList.length) {
+            <ul>
+              @for (item of fieldErrorAnulacionList; track item.campo) {
+                <li><b>{{ item.campo }}</b>: {{ item.mensaje }}</li>
+              }
+            </ul>
+          }
+        </div>
+      }
+
+      <form [formGroup]="anulacionForm" (ngSubmit)="confirmarAnulacion()" novalidate>
+        <div class="field">
+          <label for="anulacion-motivo">Motivo de anulación</label>
+          <textarea id="anulacion-motivo" formControlName="motivo" maxlength="255"></textarea>
+          @if (anulacionForm.controls.motivo.touched && anulacionForm.controls.motivo.hasError('required')) {
+            <span class="field-error">El motivo de anulación es obligatorio.</span>
+          }
+          @if (anulacionForm.controls.motivo.touched && anulacionForm.controls.motivo.hasError('maxlength')) {
+            <span class="field-error">El motivo no puede superar los 255 caracteres.</span>
+          }
+          @if (errorAnulacionCampo('motivo')) {
+            <span class="field-error">{{ errorAnulacionCampo('motivo') }}</span>
+          }
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" (click)="cancelarAnulacion()" [disabled]="anulando()">Cancelar</button>
+          <button type="submit" class="danger" [disabled]="anulando()">
+            {{ anulando() ? 'Anulando...' : 'Confirmar anulación' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

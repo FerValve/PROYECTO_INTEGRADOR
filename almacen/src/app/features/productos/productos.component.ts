@@ -1,11 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import {
   CategoriaResponse,
   ProductoRequest,
   ProductoResponse,
+  UnidadMedidaRequest,
   UnidadMedidaResponse
 } from '../../core/models/catalogo.model';
 import { ApiErrorService } from '../../core/services/api-error.service';
@@ -21,14 +22,17 @@ import { PaginadorComponent } from '../../shared/paginador/paginador.component';
   templateUrl: './productos.component.html',
   styleUrl: './productos.component.css'
 })
-export class ProductosComponent implements OnInit {
+export class ProductosComponent implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly service = inject(ProductoService);
   private readonly categoriaService = inject(CategoriaService);
   private readonly unidadService = inject(UnidadMedidaService);
   private readonly auth = inject(AuthService);
   private readonly apiError = inject(ApiErrorService);
+  private ultimaCarga = 0;
+  private busquedaTimer: ReturnType<typeof setTimeout> | null = null;
 
+  readonly modo = signal<'lista' | 'formulario'>('lista');
   readonly productos = signal<ProductoResponse[]>([]);
   readonly categorias = signal<CategoriaResponse[]>([]);
   readonly unidades = signal<UnidadMedidaResponse[]>([]);
@@ -42,11 +46,17 @@ export class ProductosComponent implements OnInit {
   readonly soloActivos = signal(false);
   readonly cargando = signal(false);
   readonly guardando = signal(false);
-  readonly mostrarFormulario = signal(false);
+  readonly activandoId = signal<number | null>(null);
   readonly editandoId = signal<number | null>(null);
   readonly stockActual = signal(0);
   readonly error = signal('');
+  readonly exito = signal('');
   readonly fieldErrors = signal<Record<string, string>>({});
+  readonly mostrarUnidades = signal(false);
+  readonly guardandoUnidad = signal(false);
+  readonly eliminandoUnidadId = signal<number | null>(null);
+  readonly errorUnidades = signal('');
+  readonly fieldErrorsUnidad = signal<Record<string, string>>({});
 
   readonly puedeEditar = computed(() => this.auth.isAdmin());
 
@@ -58,8 +68,16 @@ export class ProductosComponent implements OnInit {
     stockMinimo: this.fb.control<number | null>(null, [Validators.required, Validators.min(0)])
   });
 
+  readonly unidadForm = this.fb.nonNullable.group({
+    nombre: ['', [Validators.required, Validators.maxLength(50), Validators.pattern(/\S/)]]
+  });
+
   get fieldErrorList(): { campo: string; mensaje: string }[] {
     return Object.entries(this.fieldErrors()).map(([campo, mensaje]) => ({ campo, mensaje }));
+  }
+
+  get fieldErrorUnidadList(): { campo: string; mensaje: string }[] {
+    return Object.entries(this.fieldErrorsUnidad()).map(([campo, mensaje]) => ({ campo, mensaje }));
   }
 
   ngOnInit(): void {
@@ -76,8 +94,13 @@ export class ProductosComponent implements OnInit {
     this.cargar();
   }
 
+  ngOnDestroy(): void {
+    this.cancelarBusquedaProgramada();
+  }
+
   cargar(): void {
     this.cargando.set(true);
+    const cargaId = ++this.ultimaCarga;
     this.service
       .listar({
         page: this.page(),
@@ -87,6 +110,9 @@ export class ProductosComponent implements OnInit {
       })
       .subscribe({
         next: (respuesta) => {
+          if (cargaId !== this.ultimaCarga) {
+            return;
+          }
           this.productos.set(respuesta.content);
           this.page.set(respuesta.page);
           this.size.set(respuesta.size);
@@ -97,6 +123,9 @@ export class ProductosComponent implements OnInit {
           this.cargando.set(false);
         },
         error: (error: HttpErrorResponse) => {
+          if (cargaId !== this.ultimaCarga) {
+            return;
+          }
           this.error.set(this.apiError.message(error));
           this.cargando.set(false);
         }
@@ -104,8 +133,20 @@ export class ProductosComponent implements OnInit {
   }
 
   buscar(): void {
+    this.cancelarBusquedaProgramada();
     this.page.set(0);
     this.cargar();
+  }
+
+  actualizarBusqueda(event: Event): void {
+    this.busqueda.set((event.target as HTMLInputElement).value);
+    this.page.set(0);
+    this.programarCarga();
+  }
+
+  limpiarBusqueda(): void {
+    this.busqueda.set('');
+    this.buscar();
   }
 
   alternarSoloActivos(): void {
@@ -118,13 +159,95 @@ export class ProductosComponent implements OnInit {
     this.cargar();
   }
 
+  abrirUnidades(): void {
+    if (!this.puedeEditar()) {
+      return;
+    }
+    this.unidadForm.reset({ nombre: '' });
+    this.unidadForm.markAsPristine();
+    this.unidadForm.markAsUntouched();
+    this.limpiarErroresUnidad();
+    this.mostrarUnidades.set(true);
+  }
+
+  cerrarUnidades(): void {
+    this.mostrarUnidades.set(false);
+    this.limpiarErroresUnidad();
+  }
+
+  agregarUnidad(): void {
+    if (!this.puedeEditar() || this.guardandoUnidad()) {
+      return;
+    }
+    if (this.unidadForm.invalid) {
+      this.unidadForm.markAllAsTouched();
+      return;
+    }
+
+    const nombre = this.unidadForm.getRawValue().nombre.trim();
+    if (!nombre) {
+      this.unidadForm.controls.nombre.markAsTouched();
+      return;
+    }
+
+    this.guardandoUnidad.set(true);
+    this.limpiarErroresUnidad();
+    const request: UnidadMedidaRequest = { nombre };
+    this.unidadService.crear(request).subscribe({
+      next: (unidad) => {
+        this.guardandoUnidad.set(false);
+        this.unidades.update((actuales) => [...actuales, unidad]);
+        if (this.form.controls.unidadMedidaId.value === null) {
+          this.form.controls.unidadMedidaId.setValue(unidad.id);
+        }
+        this.unidadForm.reset({ nombre: '' });
+      },
+      error: (error: HttpErrorResponse) => {
+        this.guardandoUnidad.set(false);
+        this.errorUnidades.set(this.apiError.message(error));
+        this.fieldErrorsUnidad.set(this.apiError.fieldErrors(error));
+      }
+    });
+  }
+
+  eliminarUnidad(unidad: UnidadMedidaResponse): void {
+    if (!this.puedeEditar() || this.eliminandoUnidadId() !== null) {
+      return;
+    }
+    if (!window.confirm(`¿Eliminar la unidad de medida "${unidad.nombre}"?`)) {
+      return;
+    }
+
+    this.eliminandoUnidadId.set(unidad.id);
+    this.limpiarErroresUnidad();
+    this.unidadService.eliminar(unidad.id).subscribe({
+      next: () => {
+        this.eliminandoUnidadId.set(null);
+        const restantes = this.unidades().filter((item) => item.id !== unidad.id);
+        this.unidades.set(restantes);
+        if (this.form.controls.unidadMedidaId.value === unidad.id) {
+          this.form.controls.unidadMedidaId.setValue(restantes[0]?.id ?? null);
+        }
+      },
+      error: (error: HttpErrorResponse) => {
+        this.eliminandoUnidadId.set(null);
+        this.errorUnidades.set(this.apiError.message(error));
+        this.fieldErrorsUnidad.set(this.apiError.fieldErrors(error));
+      }
+    });
+  }
+
+  unidadErrorCampo(campo: string): string {
+    return this.fieldErrorsUnidad()[campo] ?? '';
+  }
+
   abrirNuevo(): void {
     if (!this.puedeEditar()) {
       return;
     }
     this.editandoId.set(null);
     this.stockActual.set(0);
-    this.mostrarFormulario.set(true);
+    this.modo.set('formulario');
     this.form.reset({
       codigo: '',
       descripcion: '',
@@ -141,7 +264,7 @@ export class ProductosComponent implements OnInit {
     }
     this.editandoId.set(producto.id);
     this.stockActual.set(producto.stockActual);
-    this.mostrarFormulario.set(true);
+    this.modo.set('formulario');
     this.form.reset({
       codigo: producto.codigo,
       descripcion: producto.descripcion,
@@ -153,7 +276,16 @@ export class ProductosComponent implements OnInit {
   }
 
   cancelar(): void {
-    this.mostrarFormulario.set(false);
+    this.modo.set('lista');
+    this.editandoId.set(null);
+    this.stockActual.set(0);
+    this.form.reset({
+      codigo: '',
+      descripcion: '',
+      categoriaId: null,
+      unidadMedidaId: null,
+      stockMinimo: 0
+    });
     this.limpiarErrores();
   }
 
@@ -182,7 +314,17 @@ export class ProductosComponent implements OnInit {
     peticion.subscribe({
       next: () => {
         this.guardando.set(false);
-        this.mostrarFormulario.set(false);
+        this.modo.set('lista');
+        this.editandoId.set(null);
+        this.stockActual.set(0);
+        this.form.reset({
+          codigo: '',
+          descripcion: '',
+          categoriaId: null,
+          unidadMedidaId: null,
+          stockMinimo: 0
+        });
+        this.exito.set(id === null ? 'Producto guardado' : 'Producto actualizado');
         this.cargar();
       },
       error: (error: HttpErrorResponse) => {
@@ -207,8 +349,48 @@ export class ProductosComponent implements OnInit {
     });
   }
 
+  activar(producto: ProductoResponse): void {
+    if (!this.puedeEditar() || producto.activo || this.activandoId() !== null) {
+      return;
+    }
+    this.limpiarErrores();
+    this.activandoId.set(producto.id);
+    this.service.activar(producto.id).subscribe({
+      next: () => {
+        this.activandoId.set(null);
+        this.exito.set(`Producto "${producto.codigo}" activado correctamente.`);
+        this.cargar();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.activandoId.set(null);
+        this.error.set(this.apiError.message(error));
+      }
+    });
+  }
+
+  private programarCarga(): void {
+    this.cancelarBusquedaProgramada();
+    this.busquedaTimer = setTimeout(() => {
+      this.busquedaTimer = null;
+      this.cargar();
+    }, 300);
+  }
+
+  private cancelarBusquedaProgramada(): void {
+    if (this.busquedaTimer !== null) {
+      clearTimeout(this.busquedaTimer);
+      this.busquedaTimer = null;
+    }
+  }
+
   private limpiarErrores(): void {
     this.error.set('');
+    this.exito.set('');
     this.fieldErrors.set({});
+  }
+
+  private limpiarErroresUnidad(): void {
+    this.errorUnidades.set('');
+    this.fieldErrorsUnidad.set({});
   }
 }

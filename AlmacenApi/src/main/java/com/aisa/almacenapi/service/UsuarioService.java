@@ -16,4 +16,6 @@ public interface UsuarioService {
     UsuarioResponse actualizar(Long id, UsuarioUpdateRequest request);
 
     void desactivar(Long id);
+
+    UsuarioResponse activar(Long id);
 }
