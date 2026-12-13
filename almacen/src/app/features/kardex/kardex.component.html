@@ -37,6 +37,12 @@
       {{ cargando() ? 'Generando...' : 'Generar kardex' }}
     </button>
     @if (kardex()) {
+      <button type="button" [disabled]="exportando() !== null" (click)="exportar('PDF')">
+        {{ exportando() === 'PDF' ? 'Generando...' : 'PDF' }}
+      </button>
+      <button type="button" [disabled]="exportando() !== null" (click)="exportar('EXCEL')">
+        {{ exportando() === 'EXCEL' ? 'Generando...' : 'Excel' }}
+      </button>
       <button type="button" (click)="imprimir()">Imprimir</button>
     }
   </form>

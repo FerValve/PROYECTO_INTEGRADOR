@@ -8,6 +8,7 @@ import { KardexLineaResponse, KardexResponse } from '../../core/models/kardex.mo
 import { ApiErrorService } from '../../core/services/api-error.service';
 import { KardexService } from '../../core/services/kardex.service';
 import { ProductoService } from '../../core/services/producto.service';
+import { FormatoReporte, ReporteService } from '../../core/services/reporte.service';
 import { FechaPipe } from '../../shared/pipes/fecha.pipe';
 import { MonedaPipe } from '../../shared/pipes/moneda.pipe';
 import { fechaHoyIso } from '../../shared/utils/fecha.util';
@@ -22,6 +23,7 @@ export class KardexComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly service = inject(KardexService);
   private readonly productoService = inject(ProductoService);
+  private readonly reporteService = inject(ReporteService);
   private readonly apiError = inject(ApiErrorService);
   private readonly route = inject(ActivatedRoute);
   private readonly tamanoCarga = 100;
@@ -29,6 +31,7 @@ export class KardexComponent implements OnInit {
   readonly productos = signal<ProductoResponse[]>([]);
   readonly kardex = signal<KardexResponse | null>(null);
   readonly cargando = signal(false);
+  readonly exportando = signal<FormatoReporte | null>(null);
   readonly error = signal('');
   readonly hoy = fechaHoyIso();
 
@@ -76,6 +79,29 @@ export class KardexComponent implements OnInit {
 
   imprimir(): void {
     window.print();
+  }
+
+  /** HU-12: descarga el kardex mostrado en PDF o Excel, con las columnas del Formato 13.1. */
+  exportar(formato: FormatoReporte): void {
+    const k = this.kardex();
+    if (!k) {
+      return;
+    }
+    this.exportando.set(formato);
+    this.error.set('');
+    this.reporteService
+      .descargar('kardex', formato, {
+        productoId: k.productoId,
+        fechaDesde: k.fechaDesde,
+        fechaHasta: k.fechaHasta
+      })
+      .subscribe({
+        next: () => this.exportando.set(null),
+        error: (error: HttpErrorResponse) => {
+          this.error.set(this.apiError.message(error));
+          this.exportando.set(null);
+        }
+      });
   }
 
   documento(linea: KardexLineaResponse): string {

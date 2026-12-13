@@ -1,0 +1,121 @@
+<section>
+  <header class="page-header">
+    <div>
+      <h1>Reportes</h1>
+      <p>Exporta en PDF o Excel los reportes de inventario para contabilidad y gerencia.</p>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="alert" role="alert">{{ error() }}</div>
+  }
+  @if (exito()) {
+    <div class="alert success" role="status">{{ exito() }}</div>
+  }
+
+  <form class="table-card panel" [formGroup]="form" (ngSubmit)="descargar('PDF')">
+    <fieldset class="opciones">
+      <legend>Reporte</legend>
+      @for (reporte of reportes; track reporte.valor) {
+        <label class="opcion" [class.seleccionada]="definicion().valor === reporte.valor">
+          <input type="radio" formControlName="reporte" [value]="reporte.valor" />
+          <span>
+            <strong>{{ reporte.etiqueta }}</strong>
+            <small>{{ reporte.descripcion }}</small>
+          </span>
+        </label>
+      }
+    </fieldset>
+
+    <div class="filtros">
+      @switch (definicion().valor) {
+        @case ('EXISTENCIAS') {
+          <div class="field">
+            <label for="rep-categoria">Categoría</label>
+            <select id="rep-categoria" formControlName="categoriaId">
+              <option [ngValue]="null">Todas</option>
+              @for (categoria of categorias(); track categoria.id) {
+                <option [ngValue]="categoria.id">{{ categoria.nombre }}</option>
+              }
+            </select>
+          </div>
+        }
+        @case ('KARDEX') {
+          <div class="field ancho">
+            <label for="rep-producto">Producto</label>
+            <select id="rep-producto" formControlName="productoId">
+              <option [ngValue]="null">Selecciona un producto</option>
+              @for (producto of productos(); track producto.id) {
+                <option [ngValue]="producto.id">{{ producto.codigo }} - {{ producto.descripcion }}</option>
+              }
+            </select>
+          </div>
+        }
+        @case ('MOVIMIENTOS') {
+          <div class="field">
+            <label for="rep-tipo">Tipo</label>
+            <select id="rep-tipo" formControlName="tipo">
+              <option [ngValue]="null">Todos</option>
+              <option [ngValue]="'SALDO_INICIAL'">Saldo inicial</option>
+              <option [ngValue]="'INGRESO'">Ingreso</option>
+              <option [ngValue]="'SALIDA'">Salida</option>
+            </select>
+          </div>
+        }
+        @case ('INGRESOS_PROVEEDOR') {
+          <div class="field ancho">
+            <label for="rep-proveedor">Proveedor</label>
+            <select id="rep-proveedor" formControlName="proveedorId">
+              <option [ngValue]="null">Todos</option>
+              @for (proveedor of proveedores(); track proveedor.id) {
+                <option [ngValue]="proveedor.id">{{ proveedor.razonSocial }}</option>
+              }
+            </select>
+          </div>
+        }
+        @case ('SALIDAS_MOTIVO') {
+          <div class="field">
+            <label for="rep-motivo">Motivo</label>
+            <select id="rep-motivo" formControlName="motivo">
+              <option [ngValue]="null">Todos</option>
+              @for (motivo of motivosSalida; track motivo.valor) {
+                <option [ngValue]="motivo.valor">{{ motivo.etiqueta }}</option>
+              }
+            </select>
+          </div>
+        }
+      }
+
+      @if (usaFechas()) {
+        <div class="field">
+          <label for="rep-desde">Desde</label>
+          <input id="rep-desde" type="date" formControlName="fechaDesde" [max]="hoy" />
+        </div>
+        <div class="field">
+          <label for="rep-hasta">Hasta</label>
+          <input id="rep-hasta" type="date" formControlName="fechaHasta" [max]="hoy" />
+        </div>
+      }
+
+      @if (definicion().valor === 'MOVIMIENTOS' || definicion().valor === 'INGRESOS_PROVEEDOR' || definicion().valor === 'SALIDAS_MOTIVO') {
+        <div class="field">
+          <label for="rep-estado">Estado</label>
+          <select id="rep-estado" formControlName="estado">
+            <option [ngValue]="null">Todos</option>
+            <option [ngValue]="'REGISTRADO'">Registrado</option>
+            <option [ngValue]="'ANULADO'">Anulado</option>
+          </select>
+        </div>
+      }
+    </div>
+
+    <div class="acciones">
+      <button type="submit" class="primary" [disabled]="descargando() !== null">
+        {{ descargando() === 'PDF' ? 'Generando PDF...' : 'Descargar PDF' }}
+      </button>
+      <button type="button" [disabled]="descargando() !== null" (click)="descargar('EXCEL')">
+        {{ descargando() === 'EXCEL' ? 'Generando Excel...' : 'Descargar Excel' }}
+      </button>
+    </div>
+  </form>
+</section>

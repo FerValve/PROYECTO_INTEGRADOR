@@ -29,6 +29,7 @@ export class LayoutComponent {
     { label: 'Movimientos', path: '/movimientos', roles: ['ADMINISTRADOR'] },
     { label: 'Existencias', path: '/existencias', roles: ['ADMINISTRADOR', 'ALMACENERO'] },
     { label: 'Kardex', path: '/kardex', roles: ['ADMINISTRADOR'] },
+    { label: 'Reportes', path: '/reportes', roles: ['ADMINISTRADOR'] },
     { label: 'Usuarios', path: '/usuarios', roles: ['ADMINISTRADOR'] }
   ];
 

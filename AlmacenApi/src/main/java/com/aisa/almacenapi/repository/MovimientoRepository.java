@@ -3,10 +3,12 @@ package com.aisa.almacenapi.repository;
 import com.aisa.almacenapi.entity.Movimiento;
 import com.aisa.almacenapi.entity.MovimientoDetalle;
 import com.aisa.almacenapi.entity.enums.EstadoMovimiento;
+import com.aisa.almacenapi.entity.enums.MotivoMovimiento;
 import com.aisa.almacenapi.entity.enums.TipoMovimiento;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -77,4 +79,31 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
                             @Param("fechaHasta") LocalDate fechaHasta,
                             @Param("productoId") Long productoId,
                             Pageable pageable);
+
+    /** Movimientos de un rango de fechas para el reporte de la HU-12, en orden cronológico. */
+    @EntityGraph(attributePaths = {"proveedor"})
+    @Query("""
+            select m from Movimiento m
+            where m.fecha between :fechaDesde and :fechaHasta
+              and (:tipo is null or m.tipo = :tipo)
+              and (:estado is null or m.estado = :estado)
+              and (:motivo is null or m.motivo = :motivo)
+              and (:proveedorId is null or m.proveedor.id = :proveedorId)
+            order by m.fecha, m.id
+            """)
+    List<Movimiento> buscarParaReporte(@Param("fechaDesde") LocalDate fechaDesde,
+                                       @Param("fechaHasta") LocalDate fechaHasta,
+                                       @Param("tipo") TipoMovimiento tipo,
+                                       @Param("estado") EstadoMovimiento estado,
+                                       @Param("motivo") MotivoMovimiento motivo,
+                                       @Param("proveedorId") Long proveedorId);
+
+    /** Monto de cada movimiento: suma de los subtotales de su detalle. Devuelve pares [id, monto]. */
+    @Query("""
+            select d.movimiento.id, coalesce(sum(d.subtotal), 0)
+            from MovimientoDetalle d
+            where d.movimiento.id in :ids
+            group by d.movimiento.id
+            """)
+    List<Object[]> sumarMontos(@Param("ids") Collection<Long> ids);
 }

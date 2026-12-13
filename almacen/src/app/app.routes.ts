@@ -116,6 +116,14 @@ export const routes: Routes = [
         title: 'Kardex'
       },
       {
+        path: 'reportes',
+        loadComponent: () =>
+          import('./features/reportes/reportes.component').then((m) => m.ReportesComponent),
+        canActivate: [roleGuard],
+        data: { roles: ROLES_ADMIN },
+        title: 'Reportes'
+      },
+      {
         path: 'usuarios',
         loadComponent: () =>
           import('./features/usuarios/usuarios.component').then((m) => m.UsuariosComponent),

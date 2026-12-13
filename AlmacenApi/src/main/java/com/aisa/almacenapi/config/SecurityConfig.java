@@ -34,6 +34,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMINISTRADOR")
                         .requestMatchers("/api/kardex", "/api/kardex/**").hasRole("ADMINISTRADOR")
+                        .requestMatchers("/api/reportes", "/api/reportes/**").hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.POST,
                                 "/api/inventario/saldo-inicial",
                                 "/api/inventario/movimientos/*/anular")
