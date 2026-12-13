@@ -1,0 +1,160 @@
+<section>
+  <header class="page-header">
+    <div>
+      <h1>Kardex valorizado</h1>
+      <p>Registro de inventario permanente valorizado por producto (Formato 13.1 de la SUNAT).</p>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="alert" role="alert">{{ error() }}</div>
+  }
+
+  <form class="filtros no-print" [formGroup]="filtrosForm" (ngSubmit)="generar()">
+    <div class="field producto">
+      <label for="kardex-producto">Producto</label>
+      <select id="kardex-producto" formControlName="productoId">
+        <option [ngValue]="null">Selecciona un producto</option>
+        @for (producto of productos(); track producto.id) {
+          <option [ngValue]="producto.id">
+            {{ producto.codigo }} - {{ producto.descripcion }}{{ producto.activo ? '' : ' (inactivo)' }}
+          </option>
+        }
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="kardex-desde">Desde</label>
+      <input id="kardex-desde" type="date" formControlName="fechaDesde" [max]="hoy" />
+    </div>
+
+    <div class="field">
+      <label for="kardex-hasta">Hasta</label>
+      <input id="kardex-hasta" type="date" formControlName="fechaHasta" [max]="hoy" />
+    </div>
+
+    <button type="submit" class="primary" [disabled]="cargando()">
+      {{ cargando() ? 'Generando...' : 'Generar kardex' }}
+    </button>
+    @if (kardex()) {
+      <button type="button" (click)="imprimir()">Imprimir</button>
+    }
+  </form>
+
+  @if (kardex(); as k) {
+    <div class="cabecera table-card">
+      <dl>
+        <div><dt>Periodo</dt><dd>{{ k.fechaDesde | fecha }} al {{ k.fechaHasta | fecha }}</dd></div>
+        <div><dt>RUC</dt><dd>{{ k.ruc }}</dd></div>
+        <div><dt>Razón social</dt><dd>{{ k.razonSocial }}</dd></div>
+        <div><dt>Establecimiento</dt><dd>{{ k.establecimiento }}</dd></div>
+        <div><dt>Código de la existencia</dt><dd>{{ k.codigoExistencia }}</dd></div>
+        <div><dt>Tipo (Tabla 5)</dt><dd>{{ k.tipoExistencia }}</dd></div>
+        <div><dt>Descripción</dt><dd>{{ k.descripcion }}</dd></div>
+        <div><dt>Unidad de medida</dt><dd>{{ k.unidadMedida }}</dd></div>
+        <div><dt>Método de valuación</dt><dd>{{ k.metodoValuacion }}</dd></div>
+      </dl>
+    </div>
+
+    <div class="table-card">
+      @if (!k.saldoAnterior && k.lineas.length === 0) {
+        <div class="empty">El producto no tiene movimientos hasta la fecha seleccionada.</div>
+      } @else {
+        <div class="table-wrap">
+          <table class="kardex">
+            <thead>
+              <tr>
+                <th colspan="4" class="grupo">Documento</th>
+                <th rowspan="2">Tipo de operación<br />(Tabla 12)</th>
+                <th rowspan="2">Detalle</th>
+                <th colspan="3" class="grupo entradas">Entradas</th>
+                <th colspan="3" class="grupo salidas">Salidas</th>
+                <th colspan="3" class="grupo saldo">Saldo final</th>
+              </tr>
+              <tr>
+                <th>Fecha</th>
+                <th>Tipo<br />(Tabla 10)</th>
+                <th>Serie</th>
+                <th>Número</th>
+                <th class="num entradas">Cant.</th>
+                <th class="num entradas">C. unit.</th>
+                <th class="num entradas">C. total</th>
+                <th class="num salidas">Cant.</th>
+                <th class="num salidas">C. unit.</th>
+                <th class="num salidas">C. total</th>
+                <th class="num saldo">Cant.</th>
+                <th class="num saldo">C. unit.</th>
+                <th class="num saldo">C. total</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (k.saldoAnterior; as s) {
+                <tr class="saldo-anterior">
+                  <td>{{ s.fecha | fecha }}</td>
+                  <td>{{ s.tipoDocumento }}</td>
+                  <td colspan="2">—</td>
+                  <td class="texto">{{ s.tipoOperacion }} · {{ s.tipoOperacionDescripcion }}</td>
+                  <td class="texto detalle">{{ s.detalle }}</td>
+                  <td colspan="6"></td>
+                  <td class="num">{{ s.saldoCantidad | number: '1.0-3' }}</td>
+                  <td class="num">{{ s.saldoCostoUnitario | moneda: 4 }}</td>
+                  <td class="num">{{ s.saldoCostoTotal | moneda }}</td>
+                </tr>
+              }
+              @for (linea of k.lineas; track $index) {
+                <tr [class.reversion]="linea.reversion" [class.anulado]="linea.estado === 'ANULADO' && !linea.reversion">
+                  <td>{{ linea.fecha | fecha }}</td>
+                  <td [title]="linea.tipoDocumentoDescripcion">{{ linea.tipoDocumento }}</td>
+                  <td>{{ linea.serie || '—' }}</td>
+                  <td>{{ linea.numero || '—' }}</td>
+                  <td class="texto">{{ linea.tipoOperacion }} · {{ linea.tipoOperacionDescripcion }}</td>
+                  <td class="texto detalle">
+                    {{ linea.detalle }}
+                    @if (linea.estado === 'ANULADO' && !linea.reversion) {
+                      <span class="badge estado anulado">Anulado</span>
+                    }
+                  </td>
+                  <td class="num">{{ linea.entradaCantidad != null ? (linea.entradaCantidad | number: '1.0-3') : '' }}</td>
+                  <td class="num">{{ linea.entradaCostoUnitario != null ? (linea.entradaCostoUnitario | moneda: 4) : '' }}</td>
+                  <td class="num">{{ linea.entradaCostoTotal != null ? (linea.entradaCostoTotal | moneda) : '' }}</td>
+                  <td class="num">{{ linea.salidaCantidad != null ? (linea.salidaCantidad | number: '1.0-3') : '' }}</td>
+                  <td class="num">{{ linea.salidaCostoUnitario != null ? (linea.salidaCostoUnitario | moneda: 4) : '' }}</td>
+                  <td class="num">{{ linea.salidaCostoTotal != null ? (linea.salidaCostoTotal | moneda) : '' }}</td>
+                  <td class="num">{{ linea.saldoCantidad | number: '1.0-3' }}</td>
+                  <td class="num">{{ linea.saldoCostoUnitario | moneda: 4 }}</td>
+                  <td class="num">{{ linea.saldoCostoTotal | moneda }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="15" class="sin-movimientos">Sin movimientos en el periodo seleccionado.</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <th colspan="6">Totales del periodo</th>
+                <td class="num">{{ k.totalEntradasCantidad | number: '1.0-3' }}</td>
+                <td></td>
+                <td class="num">{{ k.totalEntradasCosto | moneda }}</td>
+                <td class="num">{{ k.totalSalidasCantidad | number: '1.0-3' }}</td>
+                <td></td>
+                <td class="num">{{ k.totalSalidasCosto | moneda }}</td>
+                <td class="num">{{ k.saldoFinalCantidad | number: '1.0-3' }}</td>
+                <td class="num">{{ k.saldoFinalCostoUnitario | moneda: 4 }}</td>
+                <td class="num">{{ k.saldoFinalCostoTotal | moneda }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <p class="leyenda no-print">
+          Las filas en ámbar son reversiones por anulación (operación 99): devuelven al stock lo que el
+          movimiento anulado había cambiado, de modo que el saldo final cuadra con las existencias.
+        </p>
+      }
+    </div>
+  } @else if (!cargando()) {
+    <div class="table-card">
+      <div class="empty">Selecciona un producto y un periodo, y pulsa «Generar kardex».</div>
+    </div>
+  }
+</section>

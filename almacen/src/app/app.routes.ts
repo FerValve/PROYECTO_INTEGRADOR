@@ -110,11 +110,9 @@ export const routes: Routes = [
       {
         path: 'kardex',
         loadComponent: () =>
-          import('./features/placeholder/placeholder.component').then(
-            (m) => m.PlaceholderComponent
-          ),
+          import('./features/kardex/kardex.component').then((m) => m.KardexComponent),
         canActivate: [roleGuard],
-        data: { roles: ROLES_ADMIN, titulo: 'Kardex' },
+        data: { roles: ROLES_ADMIN },
         title: 'Kardex'
       },
       {

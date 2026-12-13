@@ -1,10 +1,13 @@
 package com.aisa.almacenapi.repository;
 
 import com.aisa.almacenapi.entity.Movimiento;
+import com.aisa.almacenapi.entity.MovimientoDetalle;
 import com.aisa.almacenapi.entity.enums.EstadoMovimiento;
 import com.aisa.almacenapi.entity.enums.TipoMovimiento;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -17,6 +20,30 @@ import org.springframework.data.repository.query.Param;
 public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
 
     boolean existsByDetallesProductoId(Long productoId);
+
+    /** Fecha del último movimiento (de cualquier estado) que afectó al producto. */
+    @Query("""
+            select max(m.fecha) from MovimientoDetalle d join d.movimiento m
+            where d.producto.id = :productoId
+            """)
+    LocalDate findUltimaFechaMovimientoProducto(@Param("productoId") Long productoId);
+
+    /** Momento de la última anulación que afectó al producto. */
+    @Query("""
+            select max(m.anuladoAt) from MovimientoDetalle d join d.movimiento m
+            where d.producto.id = :productoId
+            """)
+    LocalDateTime findUltimaAnulacionProducto(@Param("productoId") Long productoId);
+
+    /** Historial completo de un producto para el kardex, en orden de registro. */
+    @Query("""
+            select d from MovimientoDetalle d
+            join fetch d.movimiento m
+            left join fetch m.proveedor
+            where d.producto.id = :productoId
+            order by m.id
+            """)
+    List<MovimientoDetalle> findDetallesKardex(@Param("productoId") Long productoId);
 
     @EntityGraph(attributePaths = {
             "detalles",
