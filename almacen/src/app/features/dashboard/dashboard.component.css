@@ -1,10 +1,3 @@
-.welcome {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  padding: 2rem;
-}
-
 .eyebrow {
   font-size: 0.75rem;
   text-transform: uppercase;
@@ -13,38 +6,134 @@
   font-weight: 700;
 }
 
-h1 {
-  margin: 0.5rem 0;
-  font-size: 1.8rem;
-  color: #0f172a;
-}
-
-p {
-  margin: 0;
-  color: #64748b;
-  line-height: 1.6;
-}
-
-.cards {
+.kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 1rem;
-  margin-top: 1.25rem;
+  margin-bottom: 1.25rem;
 }
 
-.card {
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
   background: #fff;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
-  padding: 1.25rem;
+  padding: 1.1rem 1.25rem;
 }
 
-.card h2 {
-  margin: 0 0 0.4rem;
-  font-size: 1.05rem;
+.kpi.destacado {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+}
+
+.kpi.kpi-alerta {
+  border-color: #fecaca;
+  background: #fff1f2;
+}
+
+.kpi.kpi-alerta .kpi-valor {
+  color: #b91c1c;
+}
+
+.kpi-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.kpi-valor {
+  font-size: 1.55rem;
   color: #0f172a;
+  font-variant-numeric: tabular-nums;
 }
 
-.card p {
-  font-size: 0.88rem;
+.kpi-nota {
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.paneles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1rem 1.1rem 0.75rem;
+}
+
+.panel-header h2 {
+  margin: 0;
+}
+
+.contador {
+  min-width: 1.5rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.panel-footer {
+  display: flex;
+  gap: 1rem;
+  padding: 0.75rem 1.1rem;
+  border-top: 1px solid #e2e8f0;
+  font-size: 0.84rem;
+}
+
+.panel-footer a {
+  color: #1d4ed8;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.panel-footer a:hover {
+  text-decoration: underline;
+}
+
+td.descripcion {
+  white-space: normal;
+  min-width: 160px;
+}
+
+.fila-alerta {
+  background: #fff1f2;
+}
+
+.fila-alerta td {
+  color: #991b1b;
+}
+
+.stock {
+  font-weight: 700;
+}
+
+.alerta-stock {
+  display: block;
+  margin-top: 0.2rem;
+  color: #dc2626;
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.fila-anulada td {
+  color: #94a3b8;
+}
+
+.empty.ok {
+  color: #166534;
 }

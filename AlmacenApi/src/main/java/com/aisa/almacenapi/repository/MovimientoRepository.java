@@ -106,4 +106,23 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
             group by d.movimiento.id
             """)
     List<Object[]> sumarMontos(@Param("ids") Collection<Long> ids);
+
+    /** HU-13: los 5 últimos movimientos registrados (de cualquier tipo y estado). */
+    @EntityGraph(attributePaths = {"proveedor"})
+    List<Movimiento> findTop5ByOrderByIdDesc();
+
+    /**
+     * HU-13: cantidad de movimientos y monto (suma de subtotales) por tipo en un rango de fechas.
+     * Devuelve filas [tipo, cantidad, monto].
+     */
+    @Query("""
+            select m.tipo, count(distinct m.id), coalesce(sum(d.subtotal), 0)
+            from MovimientoDetalle d join d.movimiento m
+            where m.fecha between :fechaDesde and :fechaHasta
+              and m.estado = :estado
+            group by m.tipo
+            """)
+    List<Object[]> resumirPorTipo(@Param("fechaDesde") LocalDate fechaDesde,
+                                  @Param("fechaHasta") LocalDate fechaHasta,
+                                  @Param("estado") EstadoMovimiento estado);
 }
