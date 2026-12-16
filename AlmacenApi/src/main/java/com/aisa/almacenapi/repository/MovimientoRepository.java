@@ -111,6 +111,10 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
     @EntityGraph(attributePaths = {"proveedor"})
     List<Movimiento> findTop5ByOrderByIdDesc();
 
+    /** HU-14: ultimos ingresos registrados (no anulados), mismo orden que dashboard (id desc). */
+    @EntityGraph(attributePaths = {"proveedor", "detalles", "detalles.producto"})
+    List<Movimiento> findTop5ByTipoAndEstadoOrderByIdDesc(TipoMovimiento tipo, EstadoMovimiento estado);
+
     /**
      * HU-13: cantidad de movimientos y monto (suma de subtotales) por tipo en un rango de fechas.
      * Devuelve filas [tipo, cantidad, monto].
@@ -126,3 +130,4 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
                                   @Param("fechaHasta") LocalDate fechaHasta,
                                   @Param("estado") EstadoMovimiento estado);
 }
+

@@ -78,9 +78,8 @@ public class KardexServiceImpl implements KardexService {
 
     @Override
     public KardexResponse generar(Long productoId, LocalDate fechaDesde, LocalDate fechaHasta) {
-        LocalDate hoy = LocalDate.now();
-        LocalDate desde = fechaDesde != null ? fechaDesde : hoy.withDayOfMonth(1);
-        LocalDate hasta = fechaHasta != null ? fechaHasta : hoy;
+        LocalDate hasta = fechaHasta != null ? fechaHasta : LocalDate.now();
+        LocalDate desde = fechaDesde != null ? fechaDesde : hasta.withDayOfMonth(1);
         if (productoId == null) {
             throw new ValidationException("Validación incorrecta",
                     Map.of("productoId", "El producto es obligatorio"));

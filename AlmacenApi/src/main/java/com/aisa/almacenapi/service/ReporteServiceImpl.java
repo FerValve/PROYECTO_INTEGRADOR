@@ -98,8 +98,9 @@ public class ReporteServiceImpl implements ReporteService {
         int bajoMinimo = 0;
         for (ExistenciaResponse e : existencias) {
             filas.add(fila(e.bajoMinimo() ? EstiloFila.ALERTA : EstiloFila.NORMAL,
-                    e.codigo(), e.descripcion(), e.categoria(), e.unidad(), e.stockActual(),
-                    BigDecimal.valueOf(e.stockMinimo()), e.costoPromedio(), e.valorTotal()));
+                    e.codigo(), e.descripcion(), e.categoria(), e.unidad(),
+                    e.activo() ? "Activo" : "Inactivo",
+                    e.stockActual(), BigDecimal.valueOf(e.stockMinimo()), e.costoPromedio(), e.valorTotal()));
             valorTotal = valorTotal.add(e.valorTotal());
             if (e.bajoMinimo()) {
                 bajoMinimo++;
@@ -107,7 +108,7 @@ public class ReporteServiceImpl implements ReporteService {
         }
         valorTotal = escala2(valorTotal);
         filas.add(fila(EstiloFila.TOTAL, "Total general", existencias.size() + " productos",
-                null, null, null, null, null, valorTotal));
+                null, null, null, null, null, null, valorTotal));
 
         List<String> notas = new ArrayList<>();
         notas.add("Valorizado a costo promedio ponderado.");
@@ -126,13 +127,14 @@ public class ReporteServiceImpl implements ReporteService {
                         new Dato("Valor total", "S/ " + valorTotal.toPlainString())),
                 List.of(),
                 List.of(new Columna("Código", TipoDato.TEXTO, 1.4f),
-                        new Columna("Descripción", TipoDato.TEXTO, 3.6f),
-                        new Columna("Categoría", TipoDato.TEXTO, 2f),
-                        new Columna("Unidad", TipoDato.TEXTO, 1.3f),
-                        new Columna("Stock", TipoDato.CANTIDAD, 1.2f),
-                        new Columna("Stock mínimo", TipoDato.CANTIDAD, 1.2f),
-                        new Columna("Costo promedio", TipoDato.COSTO, 1.6f),
-                        new Columna("Valor total", TipoDato.MONEDA, 1.7f)),
+                        new Columna("Descripción", TipoDato.TEXTO, 3.2f),
+                        new Columna("Categoría", TipoDato.TEXTO, 1.8f),
+                        new Columna("Unidad", TipoDato.TEXTO, 1.1f),
+                        new Columna("Estado", TipoDato.TEXTO, 1.0f),
+                        new Columna("Stock", TipoDato.CANTIDAD, 1.1f),
+                        new Columna("Stock mínimo", TipoDato.CANTIDAD, 1.1f),
+                        new Columna("Costo promedio", TipoDato.COSTO, 1.5f),
+                        new Columna("Valor total", TipoDato.MONEDA, 1.6f)),
                 filas,
                 notas,
                 false);

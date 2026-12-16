@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { ChatAsistenteComponent } from '../asistente/chat-asistente.component';
 
 interface MenuItem {
   label: string;
@@ -10,7 +11,7 @@ interface MenuItem {
 
 @Component({
   selector: 'app-layout',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, ChatAsistenteComponent],
   templateUrl: './layout.component.html',
   styleUrl: './layout.component.css'
 })

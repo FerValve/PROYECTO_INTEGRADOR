@@ -257,4 +257,48 @@ class KardexServiceImplTest {
         movimiento.agregarDetalle(detalle);
         return detalle;
     }
+
+    // HU-11 C1 (caso literal del criterio): saldo inicial 10 u @ S/100, ingreso 10 u @ S/120,
+    // salida 5 u => 3 líneas con saldos 10 u (S/1000.00), 20 u (S/2200.00), 15 u (S/1650.00).
+    @Test
+    void c1CasoLiteralSaldoInicialIngresoYSalida() {
+        KardexResponse kardex = kardexService.generar(1L, DIA_1, FIN_MES);
+
+        assertThat(kardex.lineas()).hasSize(3);
+
+        KardexLineaResponse saldoInicial = kardex.lineas().get(0);
+        assertThat(saldoInicial.detalle()).isEqualTo("Saldo inicial del inventario");
+        assertThat(saldoInicial.entradaCantidad()).isEqualByComparingTo("10");
+        assertThat(saldoInicial.entradaCostoUnitario()).isEqualByComparingTo("100");
+        assertThat(saldoInicial.entradaCostoTotal()).isEqualByComparingTo("1000.00");
+        assertThat(saldoInicial.saldoCantidad()).isEqualByComparingTo("10");
+        assertThat(saldoInicial.saldoCostoTotal()).isEqualByComparingTo("1000.00");
+
+        KardexLineaResponse ingresoLinea = kardex.lineas().get(1);
+        assertThat(ingresoLinea.entradaCantidad()).isEqualByComparingTo("10");
+        assertThat(ingresoLinea.entradaCostoUnitario()).isEqualByComparingTo("120");
+        assertThat(ingresoLinea.entradaCostoTotal()).isEqualByComparingTo("1200.00");
+        assertThat(ingresoLinea.saldoCantidad()).isEqualByComparingTo("20");
+        assertThat(ingresoLinea.saldoCostoUnitario()).isEqualByComparingTo("110");
+        assertThat(ingresoLinea.saldoCostoTotal()).isEqualByComparingTo("2200.00");
+
+        KardexLineaResponse salidaLinea = kardex.lineas().get(2);
+        assertThat(salidaLinea.salidaCantidad()).isEqualByComparingTo("5");
+        assertThat(salidaLinea.salidaCostoUnitario()).isEqualByComparingTo("110");
+        assertThat(salidaLinea.salidaCostoTotal()).isEqualByComparingTo("550.00");
+        assertThat(salidaLinea.saldoCantidad()).isEqualByComparingTo("15");
+        assertThat(salidaLinea.saldoCostoUnitario()).isEqualByComparingTo("110");
+        assertThat(salidaLinea.saldoCostoTotal()).isEqualByComparingTo("1650.00");
+    }
+
+    // Regresión B-1: si llega fechaHasta sin fechaDesde, el inicio se calcula desde fechaHasta.
+    @Test
+    void b1FechaHastaSinFechaDesdeUsaPrimerDiaDelMesDeFechaHasta() {
+        KardexResponse kardex = kardexService.generar(1L, null, LocalDate.of(2026, 11, 30));
+
+        assertThat(kardex.fechaDesde()).isEqualTo(LocalDate.of(2026, 11, 1));
+        assertThat(kardex.fechaHasta()).isEqualTo(LocalDate.of(2026, 11, 30));
+        assertThat(kardex.lineas()).isEmpty();
+        assertThat(kardex.saldoAnterior()).isNull();
+    }
 }

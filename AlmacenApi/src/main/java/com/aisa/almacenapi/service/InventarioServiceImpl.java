@@ -632,7 +632,8 @@ public class InventarioServiceImpl implements InventarioService {
         BigDecimal costoPromedio = costo(costoPromedio(producto));
         BigDecimal valorTotal = stock.multiply(costoPromedio)
                 .setScale(ESCALA_COSTO, RoundingMode.HALF_UP);
-        boolean bajoMinimo = stock.compareTo(BigDecimal.valueOf(producto.getStockMinimo())) <= 0;
+        boolean bajoMinimo = producto.getStockMinimo() > 0
+                && stock.compareTo(BigDecimal.valueOf(producto.getStockMinimo())) <= 0;
 
         return new ExistenciaResponse(
                 producto.getId(),

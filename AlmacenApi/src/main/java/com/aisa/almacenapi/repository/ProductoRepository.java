@@ -47,4 +47,21 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
     Page<Producto> buscarExistencias(@Param("categoriaId") Long categoriaId,
                                      @Param("q") String q,
                                      Pageable pageable);
+
+    /** HU-14: productos activos sin ingresos/salidas no anulados desde la fecha indicada. */
+    @EntityGraph(attributePaths = {"unidadMedida"})
+    @Query("""
+            select p from Producto p
+            where p.activo = true
+              and not exists (
+                select 1 from MovimientoDetalle d
+                join d.movimiento m
+                where d.producto = p
+                  and m.estado <> com.aisa.almacenapi.entity.enums.EstadoMovimiento.ANULADO
+                  and m.fecha >= :desde
+              )
+            order by p.codigo
+            """)
+    List<Producto> findActivosSinMovimientoDesde(@Param("desde") java.time.LocalDate desde);
 }
+
