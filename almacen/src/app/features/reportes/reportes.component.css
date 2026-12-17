@@ -1,0 +1,70 @@
+.panel {
+  padding: 1.25rem;
+}
+
+.opciones {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.75rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  border: none;
+}
+
+.opciones legend {
+  margin-bottom: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.opcion {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  cursor: pointer;
+  background: #fff;
+}
+
+.opcion.seleccionada {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.opcion input {
+  width: auto;
+  margin-top: 0.2rem;
+}
+
+.opcion strong {
+  display: block;
+  font-size: 0.9rem;
+  color: #0f172a;
+}
+
+.opcion small {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.filtros {
+  padding: 0;
+  margin-bottom: 1.25rem;
+  border: none;
+  box-shadow: none;
+}
+
+.ancho {
+  min-width: 280px;
+  flex: 1;
+}
+
+.acciones {
+  display: flex;
+  gap: 0.6rem;
+}
