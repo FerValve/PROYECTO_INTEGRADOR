@@ -297,6 +297,35 @@ class InventarioServiceImplTest {
                         ex -> assertThat(ex.getFieldErrors()).containsKey("sort"));
     }
 
+    @Test
+    void ingresoConFechaAnteriorAlUltimoMovimientoSeRechaza() {
+        Producto producto = producto(1L, "CEM-001", "Cemento", "10.000", "100.0000");
+        when(productoRepository.findAllByIdForUpdate(anyCollection())).thenReturn(List.of(producto));
+        when(proveedorRepository.findById(1L)).thenReturn(Optional.of(proveedor(1L)));
+        when(movimientoRepository.findUltimaFechaMovimientoProducto(1L)).thenReturn(fecha.plusDays(1));
+
+        assertThatThrownBy(() -> inventarioService.registrarIngreso(
+                ingresoRequest(new BigDecimal("10.000"), new BigDecimal("120.0000"))))
+                .isInstanceOf(ValidationException.class)
+                .satisfies(ex -> assertThat(((ValidationException) ex).getFieldErrors()).containsKey("fecha"));
+        assertThat(producto.getStockActual()).isEqualByComparingTo("10.000");
+        verify(movimientoRepository, never()).save(any(Movimiento.class));
+    }
+
+    @Test
+    void salidaConFechaFuturaSeRechaza() {
+        Producto producto = producto(1L, "CEM-001", "Cemento", "10.000", "110.0000");
+        when(productoRepository.findAllByIdForUpdate(anyCollection())).thenReturn(List.of(producto));
+        SalidaRequest request = salidaRequest(new BigDecimal("5.000"));
+        request.setFecha(LocalDate.now().plusDays(1));
+
+        assertThatThrownBy(() -> inventarioService.registrarSalida(request))
+                .isInstanceOf(ValidationException.class)
+                .satisfies(ex -> assertThat(((ValidationException) ex).getFieldErrors()).containsKey("fecha"));
+        assertThat(producto.getStockActual()).isEqualByComparingTo("10.000");
+        verify(movimientoRepository, never()).save(any(Movimiento.class));
+    }
+
     private Producto producto(Long id, String codigo, String descripcion,
                               String stock, String costo) {
         return Producto.builder()

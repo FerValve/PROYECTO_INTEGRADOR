@@ -1,23 +1,144 @@
-<section class="welcome">
-  <span class="eyebrow">Panel principal</span>
-  <h1>Bienvenido, {{ user()?.nombre }}</h1>
-  <p>
-    Has iniciado sesión con el rol <strong>{{ user()?.rol }}</strong>.
-    Utiliza el menú lateral para navegar por los módulos del almacén.
-  </p>
-</section>
+<section class="page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">Panel principal</span>
+      <h1>Bienvenido, {{ user()?.nombre }}</h1>
+      <p>
+        Resumen del almacén al día de hoy.
+        @if (datos()?.indicadores; as ind) {
+          Mes en curso: del {{ ind.mesDesde | fecha }} al {{ ind.mesHasta | fecha }}.
+        }
+      </p>
+    </div>
+    <button type="button" (click)="cargar()" [disabled]="cargando()">Actualizar</button>
+  </header>
 
-<div class="cards">
-  <article class="card">
-    <h2>Productos</h2>
-    <p>Catálogo y control de inventario.</p>
-  </article>
-  <article class="card">
-    <h2>Movimientos</h2>
-    <p>Ingresos, salidas y kardex.</p>
-  </article>
-  <article class="card">
-    <h2>Seguridad</h2>
-    <p>Usuarios y roles del sistema.</p>
-  </article>
-</div>
+  @if (error()) {
+    <div class="alert" role="alert">{{ error() }}</div>
+  }
+
+  @if (cargando() && !datos()) {
+    <div class="table-card"><div class="empty">Cargando resumen...</div></div>
+  }
+
+  @if (datos(); as d) {
+    @if (d.indicadores; as ind) {
+      <div class="kpis">
+        <article class="kpi destacado">
+          <span class="kpi-label">Valor total del inventario</span>
+          <strong class="kpi-valor" data-testid="valor-inventario">{{ ind.valorInventario | moneda }}</strong>
+          <span class="kpi-nota">{{ ind.productosActivos }} productos activos</span>
+        </article>
+        <article class="kpi">
+          <span class="kpi-label">Ingresos del mes</span>
+          <strong class="kpi-valor">{{ ind.ingresosMes.monto | moneda }}</strong>
+          <span class="kpi-nota">{{ cantidadTexto(ind.ingresosMes.cantidad) }} · sin anulados</span>
+        </article>
+        <article class="kpi">
+          <span class="kpi-label">Salidas del mes</span>
+          <strong class="kpi-valor">{{ ind.salidasMes.monto | moneda }}</strong>
+          <span class="kpi-nota">{{ cantidadTexto(ind.salidasMes.cantidad) }} · sin anulados</span>
+        </article>
+        <article class="kpi" [class.kpi-alerta]="d.alertasStock.length > 0">
+          <span class="kpi-label">Productos en stock mínimo</span>
+          <strong class="kpi-valor">{{ d.alertasStock.length }}</strong>
+          <span class="kpi-nota">En su stock mínimo o por debajo</span>
+        </article>
+      </div>
+    }
+
+    <div class="paneles">
+      <section class="table-card panel">
+        <header class="panel-header">
+          <h2>Alerta de stock bajo</h2>
+          @if (d.alertasStock.length > 0) {
+            <span class="contador">{{ d.alertasStock.length }}</span>
+          }
+        </header>
+        @if (d.alertasStock.length === 0) {
+          <div class="empty ok">Todos los productos activos están por encima de su stock mínimo.</div>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Producto</th>
+                  <th class="num">Stock actual</th>
+                  <th class="num">Stock mínimo</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (a of d.alertasStock; track a.productoId) {
+                  <tr class="fila-alerta">
+                    <td>{{ a.codigo }}</td>
+                    <td class="descripcion">
+                      {{ a.descripcion }}
+                      @if (agotado(a.stockActual)) {
+                        <span class="alerta-stock">Agotado</span>
+                      }
+                    </td>
+                    <td class="num stock">{{ a.stockActual | number: '1.0-3' }} <span class="hint">{{ a.unidad }}</span></td>
+                    <td class="num">{{ a.stockMinimo | number: '1.0-0' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        <footer class="panel-footer">
+          <a routerLink="/existencias">Ver existencias</a>
+          <a routerLink="/ingresos">Registrar ingreso</a>
+        </footer>
+      </section>
+
+      <section class="table-card panel">
+        <header class="panel-header">
+          <h2>Últimos movimientos</h2>
+        </header>
+        @if (d.ultimosMovimientos.length === 0) {
+          <div class="empty">Aún no hay movimientos registrados.</div>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>N.°</th>
+                  <th>Fecha</th>
+                  <th>Tipo</th>
+                  <th>Proveedor / destino</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (m of d.ultimosMovimientos; track m.id) {
+                  <tr [class.fila-anulada]="m.estado === 'ANULADO'">
+                    <td>#{{ m.id }}</td>
+                    <td>{{ m.fecha | fecha }}</td>
+                    <td>
+                      {{ tipoLabel(m.tipo) }}
+                      <div class="hint">{{ motivoLabel(m.motivo) }}</div>
+                    </td>
+                    <td class="descripcion">{{ contraparte(m) }}</td>
+                    <td>
+                      <span
+                        class="estado"
+                        [class.registrado]="m.estado === 'REGISTRADO'"
+                        [class.anulado]="m.estado === 'ANULADO'"
+                      >{{ m.estado }}</span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        @if (esAdmin) {
+          <footer class="panel-footer">
+            <a routerLink="/movimientos">Ver todos los movimientos</a>
+          </footer>
+        }
+      </section>
+    </div>
+  }
+</section>

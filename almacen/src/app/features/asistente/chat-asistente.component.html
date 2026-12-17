@@ -1,0 +1,167 @@
+<button
+  type="button"
+  class="chat-fab"
+  (click)="toggle()"
+  [attr.aria-expanded]="abierto()"
+  aria-controls="aisa-chat-panel"
+  aria-label="Abrir asistente AISA Intelligence">
+  @if (abierto()) {
+    <span aria-hidden="true">✕</span>
+  } @else {
+    <span aria-hidden="true">💬</span>
+    <span class="chat-fab-text">Asistente</span>
+  }
+</button>
+
+@if (abierto()) {
+  <section class="chat-panel" id="aisa-chat-panel" aria-label="AISA Intelligence">
+    <header class="chat-header">
+      <div>
+        <p class="chat-title">AISA Intelligence</p>
+        <p class="chat-subtitle">Consultas del almacén</p>
+      </div>
+      <button type="button" class="chat-close" (click)="cerrar()" aria-label="Cerrar chat">✕</button>
+    </header>
+
+    <div class="chat-messages" #mensajesContenedor aria-live="polite">
+      @for (msg of mensajes(); track $index) {
+        <div class="msg" [class.user]="msg.autor === 'usuario'" [class.assistant]="msg.autor === 'asistente'">
+          <div class="bubble">
+            <p class="msg-text">{{ msg.texto }}</p>
+            @if (msg.autor === 'asistente' && msg.respaldo) {
+              <p class="respaldo-note">Respondido sin watsonx (servicio no disponible por el momento)</p>
+            }
+
+            @if (esUltimosIngresos(msg)) {
+              @if (ingresos(msg).length === 0) {
+                <p class="msg-empty">Sin registros.</p>
+              } @else {
+                <div class="table-wrap">
+                  <table class="chat-table">
+                    <thead>
+                      <tr>
+                        <th>Fecha</th>
+                        <th>Producto</th>
+                        <th>Cant.</th>
+                        <th>Proveedor</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (item of ingresos(msg); track $index) {
+                        <tr>
+                          <td>{{ item.fecha }}</td>
+                          <td>{{ item.producto }}</td>
+                          <td class="num">{{ item.cantidad }}</td>
+                          <td>{{ item.proveedor || '-' }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            }
+
+            @if (esStockMinimo(msg)) {
+              @if (alertas(msg).length === 0) {
+                <p class="msg-empty">Sin productos en alerta.</p>
+              } @else {
+                <div class="table-wrap">
+                  <table class="chat-table">
+                    <thead>
+                      <tr>
+                        <th>Código</th>
+                        <th>Descripción</th>
+                        <th>Stock</th>
+                        <th>Mín.</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (item of alertas(msg); track $index) {
+                        <tr>
+                          <td>{{ item.codigo }}</td>
+                          <td>{{ item.descripcion }}</td>
+                          <td class="num">{{ item.stockActual }}</td>
+                          <td class="num">{{ item.stockMinimo }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            }
+
+            @if (esSinMovimiento(msg) && sinMovimiento(msg); as sm) {
+              @if (sm.productos.length === 0) {
+                <p class="msg-empty">Sin productos.</p>
+              } @else {
+                <div class="table-wrap">
+                  <table class="chat-table">
+                    <thead>
+                      <tr>
+                        <th>Código</th>
+                        <th>Descripción</th>
+                        <th>Stock</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (item of sm.productos; track $index) {
+                        <tr>
+                          <td>{{ item.codigo }}</td>
+                          <td>{{ item.descripcion }}</td>
+                          <td class="num">{{ item.stockActual }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            }
+          </div>
+        </div>
+      }
+
+      @if (cargando()) {
+        <div class="msg assistant">
+          <div class="bubble typing" aria-label="Escribiendo">
+            <span></span><span></span><span></span>
+            <em>Escribiendo...</em>
+          </div>
+        </div>
+      }
+    </div>
+
+    @if (mensajes().length <= 1 && !cargando()) {
+      <div class="suggestions" aria-label="Sugerencias">
+        @for (s of sugerencias; track s) {
+          <button type="button" class="chip" (click)="usarSugerencia(s)">{{ s }}</button>
+        }
+      </div>
+    }
+
+    <div class="chat-input-area">
+      <label class="sr-only" for="chat-mensaje">Mensaje para el asistente</label>
+      <textarea
+        id="chat-mensaje"
+        class="chat-input"
+        rows="2"
+        [value]="mensaje()"
+        (input)="onInput($event)"
+        (keydown)="onKeydown($event)"
+        maxlength="300"
+        placeholder="Escribe tu consulta..."
+        aria-label="Mensaje para el asistente"
+        [disabled]="cargando()"></textarea>
+      <div class="chat-input-footer">
+        <span class="counter" [class.limit]="mensaje().length >= maxCaracteres">{{ contador }}</span>
+        <button
+          type="button"
+          class="send-btn"
+          (click)="enviar()"
+          [disabled]="cargando() || !mensaje().trim()"
+          aria-label="Enviar mensaje">
+          Enviar
+        </button>
+      </div>
+    </div>
+  </section>
+}

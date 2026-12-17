@@ -34,6 +34,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -57,6 +58,7 @@ public class InventarioServiceImpl implements InventarioService {
     private static final int ESCALA_CANTIDAD = 3;
     private static final int ESCALA_COSTO = 4;
     private static final BigDecimal CERO = BigDecimal.ZERO;
+    private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private static final Set<String> CAMPOS_ORDEN_MOVIMIENTOS =
             Set.of("id", "fecha", "tipo", "estado", "createdAt");
@@ -159,6 +161,7 @@ public class InventarioServiceImpl implements InventarioService {
         Map<Long, Producto> productos = cargarProductosBloqueados(
                 detalles.stream().map(IngresoDetalleRequest::getProductoId).toList());
         validarProductosActivosIngreso(detalles, productos);
+        validarFechaNoAnterior(request.getFecha(), productos);
 
         Usuario usuario = usuarioActual();
         Movimiento movimiento = Movimiento.builder()
@@ -223,6 +226,7 @@ public class InventarioServiceImpl implements InventarioService {
         List<SalidaDetalleRequest> detalles = request.getDetalles();
         Map<Long, Producto> productos = cargarProductosBloqueados(
                 detalles.stream().map(SalidaDetalleRequest::getProductoId).toList());
+        validarFechaNoAnterior(request.getFecha(), productos);
 
         for (SalidaDetalleRequest detalle : detalles) {
             Producto producto = productos.get(detalle.getProductoId());
@@ -485,6 +489,30 @@ public class InventarioServiceImpl implements InventarioService {
         }
     }
 
+    /**
+     * Impide registrar un movimiento con fecha futura o anterior al último movimiento o anulación
+     * de alguno de sus productos. Así el kardex muestra los saldos en orden cronológico.
+     */
+    private void validarFechaNoAnterior(LocalDate fecha, Map<Long, Producto> productos) {
+        if (fecha.isAfter(LocalDate.now())) {
+            throw new ValidationException("Validación incorrecta",
+                    Map.of("fecha", "La fecha no puede ser posterior a hoy"));
+        }
+        for (Producto producto : productos.values()) {
+            LocalDate ultimaFecha = movimientoRepository.findUltimaFechaMovimientoProducto(producto.getId());
+            LocalDateTime ultimaAnulacion = movimientoRepository.findUltimaAnulacionProducto(producto.getId());
+            if (ultimaAnulacion != null
+                    && (ultimaFecha == null || ultimaAnulacion.toLocalDate().isAfter(ultimaFecha))) {
+                ultimaFecha = ultimaAnulacion.toLocalDate();
+            }
+            if (ultimaFecha != null && fecha.isBefore(ultimaFecha)) {
+                throw new ValidationException("Validación incorrecta",
+                        Map.of("fecha", "La fecha no puede ser anterior al último movimiento del producto '"
+                                + producto.getCodigo() + "' (" + ultimaFecha.format(FORMATO_FECHA) + ")"));
+            }
+        }
+    }
+
     private void lanzarSiHayErrores(Map<String, String> errores) {
         if (!errores.isEmpty()) {
             throw new ValidationException("Validación incorrecta", errores);
@@ -604,7 +632,8 @@ public class InventarioServiceImpl implements InventarioService {
         BigDecimal costoPromedio = costo(costoPromedio(producto));
         BigDecimal valorTotal = stock.multiply(costoPromedio)
                 .setScale(ESCALA_COSTO, RoundingMode.HALF_UP);
-        boolean bajoMinimo = stock.compareTo(BigDecimal.valueOf(producto.getStockMinimo())) <= 0;
+        boolean bajoMinimo = producto.getStockMinimo() > 0
+                && stock.compareTo(BigDecimal.valueOf(producto.getStockMinimo())) <= 0;
 
         return new ExistenciaResponse(
                 producto.getId(),
